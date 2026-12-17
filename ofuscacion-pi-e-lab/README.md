@@ -1,10 +1,10 @@
 # Ofuscador didáctico inspirado en π y e
 
 Implementación pequeña, determinista y reversible que toma como inspiración
-la propuesta de alterar π y e descrita en las notas de ofuscación 33×1. **No
-es cifrado y no protege información.** La contraseña solo parametriza una
-transformación de bytes; no hay autenticación y quien tenga el token puede
-recuperar patrones con análisis.
+la propuesta de alterar π y e descrita en las notas de ofuscación 33×1. El
+seed y los parámetros del algoritmo viajan en un **sidecar independiente
+cifrado con AES-256-SIV**, bajo una frase secreta distinta. **La transformación
+de bytes sigue siendo ofuscación, no cifrado: no protege la confidencialidad.**
 
 ## Alcance respecto al material existente
 
@@ -49,7 +49,13 @@ para resistir criptoanálisis.
 
 ## Uso
 
-Requiere Python 3.10 o posterior; no usa dependencias externas.
+Requiere Python 3.10 o posterior y OpenSSL 3 con AES-256-SIV disponible; no
+usa paquetes Python externos. El algoritmo AES-SIV lo proporciona la API EVP
+de OpenSSL; el proyecto no implementa AES ni SIV.
+
+```bash
+openssl list -cipher-algorithms | grep -i 'AES-256-SIV'
+```
 
 ```bash
 python3 pi_e_obfuscator.py obfuscate entrada.bin salida.pie --seed 13
@@ -57,16 +63,39 @@ python3 pi_e_obfuscator.py deobfuscate salida.pie recuperado.bin
 python3 -m unittest -v
 ```
 
-La clave se pide de forma interactiva. Si no se especifica otra cosa, el
-programa se niega a sobrescribir una salida existente; `--force` lo permite
-explícitamente. No borra la entrada y rechaza usar el mismo archivo para
-entrada y salida. El máximo de entrada es 8 MiB.
+Las rutas para enviar el sidecar por separado se pueden elegir así:
 
-La API devuelve un token `PIEOBF1.` autocontenido con el `seed`, longitud y
-datos transformados. El `seed` es público y sirve para variar la salida;
-repetir contenido, clave y seed produce el mismo token. No hay etiqueta de
-autenticación: una clave equivocada produce bytes distintos sin error
-fiable, y una alteración puede dar un resultado incorrecto.
+```bash
+python3 pi_e_obfuscator.py obfuscate entrada.bin salida.pie \
+  --params-output canal-separado.pieparams
+python3 pi_e_obfuscator.py deobfuscate salida.pie recuperado.bin \
+  --params-input canal-separado.pieparams
+```
+
+La ofuscación solicita dos frases secretas distintas: una para transformar y
+autenticar la transformación y otra para el sidecar. La clave del sidecar
+deriva una clave independiente con PBKDF2-HMAC-SHA-256 (300 000 iteraciones)
+y cifra los parámetros con AES-256-SIV. El sidecar se crea por defecto como
+`salida.pie.pieparams`; `--params-output` permite escoger otra ruta. Al
+descifrar, se carga por defecto `entrada.pie.pieparams`, configurable con
+`--params-input`.
+
+Transporta el ciphertext ofuscado y el sidecar por rutas separadas, junto con
+sus claves respectivas. AES-SIV cifra y autentica los parámetros; el token de
+datos incluye el digest del sidecar y un HMAC-SHA-256 que liga el ciphertext y
+su cabecera al sidecar. Las modificaciones, la clave de datos incorrecta, un
+sidecar sustituido o una clave de parámetros incorrecta se rechazan. El
+programa no implementa transporte de red ni gestión de secretos: esos canales
+deben proporcionarlos el entorno que lo use.
+
+La versión `PIEOBF2.` ya no expone el seed en el token. Es determinista:
+repetir contenido, ambas claves y seed produce los mismos archivos, lo que
+revela igualdad de entradas. El HMAC y el cifrado del sidecar no vuelven
+secreta la transformación de bytes: **no usar como cifrador ni para proteger
+información sensible**. Si no se especifica otra cosa, se rehúsa sobrescribir
+salidas existentes; `--force` permite reemplazarlas. La entrada no se borra y
+se rechazan rutas de salida iguales a la entrada o enlaces simbólicos. Máximo
+de entrada: 8 MiB.
 
 ```python
 from pi_e_obfuscator import (
@@ -76,8 +105,18 @@ from pi_e_obfuscator import (
 )
 
 config = ObfuscationConfig(seed=2026)
-token = obfuscate_text("π y e", "clave de demostración", config)
-assert deobfuscate_text(token, "clave de demostración") == "π y e"
+token, parameter_sidecar = obfuscate_text(
+    "π y e",
+    "clave de ofuscación",
+    config,
+    parameter_password="otra clave para parámetros",
+)
+assert deobfuscate_text(
+    token,
+    "clave de ofuscación",
+    parameter_sidecar,
+    parameter_password="otra clave para parámetros",
+) == "π y e"
 ```
 
 ## Pruebas ejecutadas
@@ -86,11 +125,12 @@ assert deobfuscate_text(token, "clave de demostración") == "π y e"
 python3 -m unittest -v
 ```
 
-**Resultado: 8 pruebas aprobadas, 0 fallidas.** La suite comprueba round-trip
-binario (incluidos datos vacíos y los 256
+**Resultado: 12 pruebas aprobadas, 0 fallidas.** La suite comprueba el vector
+AES-256-SIV de OpenSSL, round-trip binario (incluidos datos vacíos y los 256
 valores de byte), reversibilidad con distintos seeds, determinismo, texto
-UTF-8, validación de configuración/token y recorrido de CLI con protección
-frente a sobrescritura. Un caso demuestra expresamente que la clave equivocada
-no se detecta de forma autenticada. Las pruebas verifican las propiedades
-funcionales declaradas, no seguridad criptográfica ni equivalencia con la
-fórmula original.
+UTF-8, y validación de tokens. También verifica que el seed no aparece en
+claro, el rechazo de claves erróneas y sidecars ausentes, alterados o
+intercambiados, la conservación de la entrada, la escritura de CLI en dos
+archivos y la prevención de resultados parciales si el sidecar ya existe.
+Las pruebas validan el canal protegido y las propiedades declaradas, no
+confidencialidad de la ofuscación ni equivalencia con la fórmula original.
