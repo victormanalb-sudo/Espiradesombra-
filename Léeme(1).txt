@@ -1,0 +1,117 @@
+# 📖 GLOSARIO EXTENDIDO
+
+---
+
+## A
+
+**Admisibilidad (de una heurística)**
+> Propiedad por la cual una estimación nunca sobreestima el valor real que representa. Formalmente: `h(n) ≤ h*(n)` para todo n. Nunca miente diciendo que algo está más cerca de lo que realmente está. Garantiza que el camino encontrado es óptimo.
+
+**AFD — Autómata Finito Determinista**
+> Modelo básico de computación con un número finito de estados. Para cada estado y cada símbolo de entrada, hay exactamente un estado siguiente. Definición: `(Q, Σ, δ, q₀, F)`. Sin ambigüedad, sin opciones — un camino claro en cada paso.
+
+**AFND — Autómata Finito No Determinista**
+> Como el AFD, pero desde un mismo estado con el mismo símbolo puedes ir a varios estados a la vez. Permite también transiciones vacías (sin leer nada). Buscas si existe al menos un camino correcto, sin saber necesariamente cuál es.
+
+**AFLaNd — Autómata con Función de Estado**
+> Autómata que lleva consigo un valor numérico que evoluciona en cada transición mediante una función. No solo cambia de estado — transforma información. Definición: `δ(q, s, v) = (q', f(v, s))`. Permite detenerse cuando el valor desciende por debajo de un umbral, no solo al llegar a un estado final.
+
+**Anidación de transiciones**
+> Condición de salto que depende no solo del símbolo de entrada, sino del estado de uno o más autómatas adicionales. La transición ocurre solo cuando todas las condiciones externas se cumplen simultáneamente.
+
+**Autómata de Símbolos Teledirigidos**
+> Autómata que puede generar símbolos internos y enviarlos a un destino concreto de otro autómata. El símbolo no se transmite al azar; tiene remitente, contenido y destino claro. Se procesa solo cuando el receptor llega a la etapa adecuada.
+
+**Autómata con Símbolos Permanentes**
+> Dispone de un conjunto de símbolos que existen durante toda la ejecución. Se pueden consultar ilimitadamente, no se consumen y no cambian. Diferente de los símbolos de entrada que se leen una sola vez y desaparecen.
+
+**Autómata con Memoria / Símbolos Vivos**
+> Dispone de una lista consultable tantas veces como se desee — no se destruye al leerla. Sin embargo, a diferencia de los símbolos permanentes, esta lista sí puede actualizarse. Es memoria viva: disponible, persistente, pero modificable.
+
+---
+
+## C
+
+**Consenso de funcionales**
+> Cuando varios operadores independientes apuntan a la misma dirección, esa dirección se considera fiable. Si divergen, la incertidumbre aumenta. Ningún operador necesita ser perfecto por sí solo; la confianza surge del acuerdo entre ellos.
+
+**Coprimalidad**
+> Propiedad de dos números enteros que no comparten divisor común distinto de 1. En el diseño de pesos, usar fracciones con numerador y denominador coprimos evita interferencias ocultas y garantiza que cada valor representa una contribución independiente.
+
+---
+
+## D
+
+**Depuración**
+> Conjunto de comprobaciones que verifican que cada pieza del sistema se comporta según lo previsto. En este sistema, todo cambio debe tener una causa visible: si algo cambia y no sabes por qué, hay un error, no "complejidad emergente".
+
+**Desplazamiento mínimo**
+> Pequeña perturbación añadida a una fracción base para romper simetrías sin alterar su orden de magnitud ni su valor esencial. Ejemplo: `1/3 + 0.00444`. Suficiente para eliminar sincronizaciones parásitas, demasiado pequeño para deformar el sistema.
+
+---
+
+**Estado**
+> Situación del autómata en un instante dado dentro de un conjunto finito Q. No implica memoria adicional en el AFD clásico; indica únicamente en qué punto del proceso te encuentras.
+
+---
+
+## F
+
+**Función generadora de símbolos**
+> Operación interna de un autómata que construye un símbolo nuevo a partir de su estado actual y su memoria histórica. A diferencia de las entradas externas, estos símbolos nacen dentro del sistema y pueden enviarse a otros componentes.
+
+---
+
+## H
+
+**Heurística**
+> Función que estima un valor o coste sin conocer toda la información. En lugar de calcular con certeza absoluta, ofrece una guía que se verifica a medida que se avanza. Si es admisible, nunca sobreestima; si es monótona, no empeora inesperadamente al avanzar.
+
+---
+
+## M
+
+**Monotonicidad**
+> Propiedad por la cual una función nunca aumenta injustificadamente al avanzar en el espacio de búsqueda. Formalmente: `h(n₀) ≤ coste(n₀→n₁) + h(n₁)`. Si una heurística es monótona, automáticamente es admisible. El recíproco no es cierto.
+
+---
+
+## P
+
+**Perezoso, evaluación**
+> Principio por el cual solo calculas o construyes aquello que se consulta o necesita en ese instante. El resto existe "en potencia" por sus reglas, sin gasto computacional hasta que se requiere. Ejemplo: una tabla generada por dos funciones monótonas cruzadas — solo evalúas la celda que miras.
+
+---
+
+**Pesos estructurados**
+> Conjunto de valores diseñados deliberadamente en lugar de elegirse al azar: fracciones coprimas, orden monótono, suma acotada ≤ 1, con pequeños desplazamientos para independencia. Convergen más rápido y son más estables que los aleatorios tradicionales.
+
+---
+
+## S
+
+**Suma ponderada de heurísticas**
+> Combinación lineal de varias estimaciones: `h = w₁·h₁ + w₂·h₂ + ... + wₖ·hₖ`. Si cada hᵢ es admisible y la suma de los pesos no supera 1, el resultado sigue siendo admisible aunque pueda perder monotonicidad. Aplica también a sumas infinitas convergentes.
+
+---
+
+**Sustitución de pesos antes del valle**
+> Estrategia: si el error de entrenamiento se estanca sin empeorar el de prueba, cambias a otro conjunto de pesos con igual estructura y reinicias el descenso. Buscas otro valle potencialmente mejor antes de caer en sobreentrenamiento. No reinicias al azar — cambias entre conjuntos igualmente válidos.
+
+---
+
+## T
+
+**Transición**
+> Regla que determina el cambio de un estado a otro. En los autómatas clásicos depende del estado actual y el símbolo leído. En los extendidos puede depender también de: valor de memoria, estado de otros autómatas, condiciones de etapas externas, símbolos generados internamente.
+
+---
+
+## Z
+
+**ZypyZape**
+> Algoritmo de compañerismo para mecanismos inerciales. No es un método de entrenamiento masivo: cada molino o unidad ajusta su aporte o consumo mirando a su vecino. Equilibrio local que emerge sin control central: si necesitas energía, aportas; si hay exceso, almacenas. Estabilidad distribuida.
+
+---
+
+¿Falta algún término? Añado lo que necesites 😊

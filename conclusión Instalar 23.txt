@@ -1,0 +1,41 @@
+Instalar ZypyZape en toda España es viable y tiene un mercado direccionable enorme (22.433 aerogeneradores), pero el estudio muestra un CAPEX nacional de ~2.600 M€ que requeriría un marco regulatorio claro para ser bancable. La buena noticia es que España no parte de cero: ya tiene el tercer parque eólico de Europa, un mercado de capacidad recién creado (Orden TED/966/2026) y la obligación técnica de emular inercia (Orden TED/749/2020).
+
+📊 1. Mercado direccionable en España y CAPEX nacional
+
+Con 32.910 MW instalados y 22.433 aerogeneradores, el CAPEX del software (sin BESS) se estima extrapolando el coste de tu parque de 12 turbinas (1,416 M€):
+
+Concepto Por turbina Total España (22.433 uds.)
+CAPEX Software + retrofit ~118 k€ ~2.650 M€
+OPEX anual ~6,7 k€ ~150 M€/año
+Ganancia neta anual (servicios de red + vida útil) ~29 k€ ~650 M€/año
+Payback simple ~4 años ~4 años
+
+No todas las turbinas son retrofitables (muchas están cerca de su repotenciación), pero el orden de magnitud es claro: es un mercado de miles de millones.
+
+🇪🇺 2. Cuota de mercado europeo: España ya es el 10,6% en potencia
+
+España tiene 32,9 GW de los 311,5 GW eólicos instalados en Europa, lo que supone un 10,6% de la potencia total. Es el tercer mercado por potencia instalada, solo por detrás de Alemania y Reino Unido.
+
+Si ZypyZape se implanta primero en España, el país podría capturar una cuota desproporcionadamente alta del mercado europeo de retrofit de software, porque:
+
+· Ventaja de ser pionero: el marco regulatorio y las certificaciones (IEC 62443, SIL 3) creadas en España servirían de referencia para el resto de Europa.
+· Escala industrial: España ya tiene 274 centros de fabricación del sector eólico en 16 comunidades autónomas, una base para desplegar y exportar la tecnología.
+
+🏛️ 3. Cómo debería regular España para liderar
+
+Para que el despliegue sea rentable y España lidere, la regulación debe resolver la falta de remuneración de la estabilidad de red. Actualmente, la inercia es obligatoria pero no se paga. Alemania ya ha lanzado un mercado de inercia en enero de 2026. España puede seguir esa estela con un paquete regulatorio de tres ejes:
+
+1. Crear un mercado de inercia sintética (como el alemán): remunerar la potencia de respuesta rápida (df/dt) que aporta ZypyZape, con un precio de referencia de 30–50 €/MW/h. Esto solo ya justificaría ~48 k€/año por cada 12 turbinas.
+2. Incluir la inercia y el grid-forming en el mercado de capacidad (Orden TED/966/2026): que las subastas de potencia firme valoren no solo los MW, sino también la capacidad de sostener la frecuencia. Los contratos de hasta 15 años darían la visibilidad necesaria para financiar el CAPEX.
+3. Exigir ciberseguridad (IEC 62443) y seguridad funcional (SIL 3) en los parques existentes, con un calendario de cumplimiento (p. ej., 2028). Esto convierte la inversión en obligatoria y no opcional.
+
+Además, España podría impulsar en Bruselas que la NC RfG 2.0 (el código de red europeo en revisión) incorpore la inercia sintética como requisito armonizado, exportando así el estándar creado aquí.
+
+⚠️ 4. Riesgos y límites del estudio
+
+· No todas las turbinas son iguales: el CAPEX por unidad variará según el modelo y el año de fabricación; muchas máquinas antiguas se repotenciarán en lugar de retrofitarse.
+· El coste de certificación se multiplica: certificar 22.433 unidades no es lineal; se necesitarían certificaciones por familia de PLC y auditorías de proceso.
+· El mercado de inercia en España aún no existe: el estudio asume que se creará. Sin él, el payback se alarga a 7–9 años (solo con aFRR y reducción de curtailment).
+· La cuota europea es una estimación: capturar el 10,6% de la potencia no garantiza el 10,6% del mercado de retrofit; la competencia de otros fabricantes de software (Siemens Gamesa, GE) será feroz.
+
+En resumen: España tiene la escala, la base industrial y la ventana regulatoria (NIS2, mercado de capacidad, códigos de red) para que ZypyZape no sea solo un producto, sino un estándar nacional exportable. El reto no es técnico, es de diseño de mercado y voluntad regulatoria.

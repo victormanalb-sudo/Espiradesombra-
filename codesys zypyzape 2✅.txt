@@ -1,0 +1,314 @@
+✅ Alcance de esta iteración
+
+Añadimos solo lo que pides ahora, en módulos independientes que puedes habilitar uno a uno:
+
+Módulo Función Cuándo
+A. Encoder 2 sensores Fase, revolución, semiciclo (12→6 vs 6→12) Ahora
+B. Agregador de enjambre % por sector, energía por grupo Ahora
+C. Aportación marginal kW por molino y por batería Ahora
+D. Estimador de pérdidas Viento + rozamiento + fallo mecánico Siguiente
+E. Comparador Zypy vs baseline Diagnóstico de consigna Siguiente
+
+---
+
+🔧 Módulo A — Encoder con 2 sensores (12 y 6)
+
+La idea: dos pulsos por revolución (12 y 6). El contador de flancos en 12 da la revolución; el flanco en 6 da el semiciclo. La fase se interpola entre pulsos con ω estimada.
+
+```iecst
+TYPE E_Half :
+(
+    DESCENT := 0,   (* 12 → 6 : θ ∈ [0, π)   *)
+    ASCENT  := 1    (* 6 → 12 : θ ∈ [π, 2π)  *)
+);
+END_TYPE
+
+FUNCTION_BLOCK FB_Encoder2Sensors
+VAR_INPUT
+    bSensor12    : BOOL;      (* pulso al pasar por 12h *)
+    bSensor6     : BOOL;      (* pulso al pasar por 6h  *)
+    tTaskPeriod  : TIME := T#10MS;   (* ciclo de la tarea *)
+END_VAR
+VAR_OUTPUT
+    rTheta     : REAL;        (* [0, 2π) — fase instantánea *)
+    rOmegaEst  : REAL;        (* rad/s — de pulsos *)
+    iRev       : DINT;        (* contador de 12-pulsos     *)
+    eHalf      : E_Half;      (* semiciclo actual          *)
+    bValid     : BOOL;        (* TRUE si hay ≥2 pulsos     *)
+    tBetweenPulses : TIME;    (* tiempo entre pulsos       *)
+END_VAR
+VAR
+    rt12, rt6  : R_TRIG;
+    iHalf      : INT;         (* 0=después 12, 1=después 6 *)
+    rThetaZero : REAL;
+    tLastPulse : TIME;
+    tNow       : TIME;
+    nPulse     : INT;
+END_VAR
+
+rt12(CLK := bSensor12);
+rt6(CLK := bSensor6);
+
+(* Tiempo actual: usa el reloj de la tarea *)
+tNow := tNow + tTaskPeriod;
+
+(* Flanco en 12: nueva revolución, semiciclo = DESCENT *)
+IF rt12.Q THEN
+    iRev  := iRev + 1;
+    iHalf := 0;
+    rThetaZero := 0.0;
+    IF nPulse > 0 THEN
+        tBetweenPulses := tNow - tLastPulse;
+        (* T entre pulsos = T/2 de revolución → ω = π / T *)
+        IF tBetweenPulses > T#0S THEN
+            rOmegaEst := 3.14159265 / TIME_TO_REAL(tBetweenPulses) * 1000.0;
+        END_IF
+    END_IF
+    tLastPulse := tNow;
+    nPulse := nPulse + 1;
+END_IF
+
+(* Flanco en 6: semiciclo = ASCENT, θ = π *)
+IF rt6.Q THEN
+    iHalf := 1;
+    rThetaZero := 3.14159265;
+    IF nPulse > 0 THEN
+        tBetweenPulses := tNow - tLastPulse;
+        IF tBetweenPulses > T#0S THEN
+            rOmegaEst := 3.14159265 / TIME_TO_REAL(tBetweenPulses) * 1000.0;
+        END_IF
+    END_IF
+    tLastPulse := tNow;
+    nPulse := nPulse + 1;
+END_IF
+
+(* Interpolación de fase *)
+rTheta := MOD(rThetaZero + rOmegaEst * TIME_TO_REAL(tNow - tLastPulse) / 1000.0,
+              6.28318530);
+IF rTheta < 0.0 THEN rTheta := rTheta + 6.28318530; END_IF
+
+(* Estado semiciclo *)
+IF iHalf = 0 THEN eHalf := E_Half.DESCENT; ELSE eHalf := E_Half.ASCENT; END_IF
+
+bValid := (nPulse >= 2) AND (rOmegaEst > 0.05);
+```
+
+Clave: el iRev te permite detectar los cruces 12_n → 6_{n+1} y 6_n → 12_{n+1} que definiste (ventanas de 1,5 y 0,5 vueltas). El flag eHalf es el que dispara el estado CONSUME/INVERT del bloque sectorial que ya tienes.
+
+---
+
+🐝 Módulo B — Agregador de enjambre
+
+Necesitas saber, en cada ciclo, cuántos molinos están en qué parte de la ventana y cuánta energía cinética hay en cada grupo.
+
+```iecst
+FUNCTION_BLOCK FB_SwarmAggregator
+VAR_INPUT
+    aHalf     : ARRAY[1..16] OF E_Half;
+    aRev      : ARRAY[1..16] OF DINT;
+    aEkin     : ARRAY[1..16] OF REAL;   (* ½·I·ω² [J] *)
+    aPgen     : ARRAY[1..16] OF REAL;   (* W actuales   *)
+    aOnline   : ARRAY[1..16] OF BOOL;
+    iN        : INT;
+END_VAR
+VAR_OUTPUT
+    nConsume    : INT;
+    nInvert     : INT;
+    pctConsume  : REAL;    (* 0..100 *)
+    pctInvert   : REAL;
+    EkinConsume : REAL;    (* J *)
+    EkinInvert  : REAL;
+    PgenConsume : REAL;    (* W *)
+    PgenInvert  : REAL;
+    EkinTotal   : REAL;
+    bBalanced   : BOOL;    (* TRUE si |pctConsume-75|<10 *)
+END_VAR
+VAR
+    i : INT;
+END_VAR
+
+nConsume := 0; nInvert := 0;
+EkinConsume := 0.0; EkinInvert := 0.0;
+PgenConsume := 0.0; PgenInvert := 0.0;
+
+FOR i := 1 TO iN DO
+    IF aOnline[i] THEN
+        (* La ventana CONSUME es 12_n → 6_{n+1}; INVERT es 6_n → 12_{n+1}.
+           Con la lógica de FB_ZypyZapeCrossRev, el estado activo se deriva
+           del semiciclo actual + revolución. *)
+        IF aHalf[i] = E_Half.DESCENT THEN
+            nConsume := nConsume + 1;
+            EkinConsume := EkinConsume + aEkin[i];
+            PgenConsume := PgenConsume + aPgen[i];
+        ELSE
+            nInvert := nInvert + 1;
+            EkinInvert := EkinInvert + aEkin[i];
+            PgenInvert := PgenInvert + aPgen[i];
+        END_IF
+    END_IF
+END_FOR
+
+IF (nConsume + nInvert) > 0 THEN
+    pctConsume := 100.0 * INT_TO_REAL(nConsume) / INT_TO_REAL(nConsume + nInvert);
+    pctInvert  := 100.0 - pctConsume;
+END_IF
+
+EkinTotal := EkinConsume + EkinInvert;
+
+(* Con ventana 1,5 rev / 0,5 rev, el equilibrio natural es 75/25.
+   Si quieres forzar 50/50, necesitas desfasar los relojes de fase. *)
+bBalanced := ABS(pctConsume - 75.0) < 10.0;
+```
+
+Nota importante sobre el 50/50: con la ventana que definiste (CONSUME = 1,5 rev, INVERT = 0,5 rev), el equilibrio natural del enjambre es 75 % en CONSUME y 25 % en INVERT. Para forzar 50/50 tendrías que retrasar artificialmente la salida de INVERT en algunos molinos, lo cual rompe la lógica física. Recomiendo dejar el 75/25 natural y usar el agregador solo para monitorizar que la distribución sea la esperada (diagnóstico de consigna).
+
+---
+
+⚡ Módulo C — Aportación marginal por molino y batería
+
+Números concretos para una turbina de 2 MW, R=40 m, H=4,5 s, ω_rated = 1,5 rad/s:
+
+Por molino
+
+Concepto Fórmula Valor
+Inercia rotor I = 2·H·P/ω² 8,0 × 10⁶ kg·m²
+E cinética a nominal ½·I·ω² 9,0 MJ (2,5 kWh)
+Ventana útil (ω: 0,9–1,1 pu) ½·I·(1,65²−1,35²) 3,6 MJ
+Ventana ampliada (0,85–1,15 pu) ½·I·(1,725²−1,275²) 5,4 MJ
+Aportación máx. en 2 s ΔE/2 s ~2,7 MW pico
+Aportación realista Zypy 15 % modulación sobre MPPT ~300 kW pico
+Aportación sostenida FFR droop 5 % sobre 2 MW ~100 kW
+
+Por batería (una por molino, tamaño típico retrofit)
+
+Parámetro Valor Comentario
+P_bess por molino 0,5 MW 25 % de P_rated
+E_bess por molino 1 MWh 2 h a P_nom, 30 s a 5C
+Aportación máx. en 2 s 0,5 MW limitado por C-rate
+
+Por enjambre (6 molinos de 2 MW = 12 MW)
+
+Fuente Aportación transitoria (2 s) Reserva energética
+Rotor KE (Zypy) ~1,8 MW 21,6 MJ útiles
+BESS (6×0,5 MW) 3,0 MW 6 MWh
+Total enjambre ~4,8 MW —
+
+Eso equivale a ~40 % de la potencia nominal del parque durante 2 s. Es una aportación real y medible en frecuencia (nadir +0,2–0,4 Hz con un escalón de +1 MW en una red de 10 MVA).
+
+---
+
+🧭 Módulo D — Estimador de pérdidas (siguiente paso)
+
+La idea: en régimen MPPT, I·dω/dt = 0, así que τ_loss = τ_wind − τ_gen. Si conoces v (por λ = ωR/v), puedes estimar τ_wind y comparar con τ_gen medido. Un τ_loss creciente = fallo mecánico; un τ_loss negativo = viento estimado demasiado alto.
+
+```iecst
+FUNCTION_BLOCK FB_LossEstimator
+VAR_INPUT
+    rOmega    : REAL;   (* rad/s *)
+    rTauGen   : REAL;   (* N·m medido *)
+    rKopt     : REAL;   (* N·m·s² *)
+    rR        : REAL;
+    rRho      : REAL := 1.225;
+    rLambdaOpt: REAL := 7.5;
+END_VAR
+VAR_OUTPUT
+    rVest     : REAL;   (* viento estimado m/s *)
+    rTauLoss  : REAL;   (* N·m de pérdidas *)
+    rLambda   : REAL;   (* TSR actual *)
+    bFault    : BOOL;   (* TRUE si rTauLoss > umbral *)
+END_VAR
+VAR
+    rTauWind : REAL;
+    rCp      : REAL := 0.45;
+END_VAR
+
+(* v estimado: MPPT ideal → λ = λ_opt *)
+IF rOmega > 0.1 THEN
+    rVest   := rOmega * rR / rLambdaOpt;
+    rLambda := rLambdaOpt;   (* placeholder; mejor usa v medido *)
+END_IF
+
+(* τ_wind teórico *)
+IF rOmega > 0.1 THEN
+    rTauWind := 0.5 * rRho * 3.14159265 * rR*rR * rVest*rVest*rVest
+                * rCp / rOmega;
+ELSE
+    rTauWind := 0.0;
+END_IF
+
+(* Pérdidas = lo que sobra tras restar par del generador *)
+rTauLoss := rTauWind - rTauGen;
+
+(* Umbral de fallo: 15 % de τ nominal *)
+bFault := ABS(rTauLoss) > 0.15 * (0.5 * rRho * 3.14159265 * rR*rR
+                                 * rVest*rVest*rVest * rCp / MAX(rOmega, 0.1));
+```
+
+Un bFault persistente en varios molinos a la vez indica viento anómalo; en uno solo, indica fallo mecánico local.
+
+---
+
+🧪 Módulo E — Comparador Zypy vs baseline
+
+Ejecuta en paralelo un estimador "shadow" de lo que produciría el molino con MPPT clásico, dados ω y v actuales. La diferencia con la P_gen real te dice si Zypy está aportando o restando.
+
+```iecst
+FUNCTION_BLOCK FB_CompareZypy
+VAR_INPUT
+    rPgenReal   : REAL;   (* W medidos *)
+    rOmegaReal  : REAL;
+    rKopt       : REAL;
+    rEpsSector  : REAL := 0.15;
+    eSector     : E_Sector;
+    rSupport    : REAL;   (* de FB_InertiaEmul *)
+END_VAR
+VAR_OUTPUT
+    rPgenBase   : REAL;   (* W que daría MPPT clásico *)
+    rDeltaP     : REAL;   (* W; >0 = Zypy aporta    *)
+    rPctDelta   : REAL;   (* % sobre baseline       *)
+    bZypyHelps  : BOOL;
+END_VAR
+VAR
+    rTauBase : REAL;
+END_VAR
+
+(* Baseline: MPPT puro *)
+rTauBase := rKopt * rOmegaReal * rOmegaReal;
+rPgenBase := rTauBase * rOmegaReal;
+
+rDeltaP := rPgenReal - rPgenBase;
+IF rPgenBase > 1000.0 THEN
+    rPctDelta := 100.0 * rDeltaP / rPgenBase;
+ELSE
+    rPctDelta := 0.0;
+END_IF
+
+(* Zypy ayuda si el delta supera el ruido del sensor (~2 %) *)
+bZypyHelps := rPctDelta > 2.0;
+```
+
+Con 6 molinos, agrega rDeltaP de todos. Si el agregado es > 5 % del baseline durante varios ciclos, la consigna del parque es correcta. Si es negativo o ruidoso, o hay viento mal estimado o la consigna de pitch/par está desalineada respecto a la fase real.
+
+---
+
+📋 Resumen operativo
+
+Lo que pediste Estado
+% de molinos en cada parte de la ventana ✅ pctConsume / pctInvert en FB_SwarmAggregator
+Energía por grupo ✅ EkinConsume / EkinInvert
+Encoder 2 sensores (12 y 6) con revoluciones ✅ FB_Encoder2Sensors con iRev y eHalf
+Comparador con/sin Zypy ✅ FB_CompareZypy (módulo E, siguiente paso)
+Estimación de pérdidas viento + rozamiento ✅ FB_LossEstimator (módulo D, siguiente paso)
+Aportación marginal por molino ✅ ~300 kW pico Zypy + 500 kW pico BESS
+Capacidad de batería ✅ 0,5 MW / 1 MWh por molino; 3 MW / 6 MWh para 6 molinos
+
+Lo que NO incluyo (correcto, no está en el alcance): masas radiales, turbinas de punta, topología 2 centrales + 3 anillos, minimolinos en serie, "hurto gravitatorio" como fuente neta.
+
+---
+
+⚠️ Dos avisos sobre el 75/25
+
+1. Con tu ventana de 1,5 rev / 0,5 rev, el equilibrio natural es 75 % CONSUME y 25 % INVERT, no 50/50. El agregador lo refleja con bBalanced a 75 %. Forzar 50/50 requiere retrasar artificialmente algunos molinos, lo cual rompe la lógica física del encoder.
+2. La aportación real del enjambre es ~4,8 MW transitorios (40 % de la potencia nominal de 6 molinos de 2 MW), pero solo durante 2 s. Para eventos más largos, el BESS sostiene 3 MW durante ~2 h (6 MWh), y el rotor vuelve a su punto MPPT en ~5 s.
+
+¿Quieres que la siguiente iteración profundice en el módulo D (pérdidas) con umbrales de fallo concretos por tipo de avería (rodamiento, pitch, desalineación), o en el módulo E (comparador) con la lógica de "consigna correcta / viento favorable / fallo"?

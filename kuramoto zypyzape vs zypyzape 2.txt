@@ -1,0 +1,51 @@
+La comparativa global que planteas arroja una conclusión contundente: el software de control (tipo ZypyZape) es entre 5 y 10 veces más barato que el BESS para dotar de inercia al sistema, pero su aplicación es un nicho técnico (solo eólicas con topología adecuada), mientras que el BESS es la solución universal para estabilizar cualquier renovable. La verdadera comparación económica no es "software vs. batería", sino "software para eólicas vs. batería para todo lo demás".
+
+A continuación, desgloso el CAPEX y el ROI por continentes, usando los datos de capacidad instalada y costes de 2025-2026.
+
+🌍 CAPEX por Continente: Software (solo eólicas) vs. BESS (todas las renovables)
+
+Para el software, se asume un coste de retrofit de control de ~40.000 €/MW (basado en 55-87 k€ por turbina de 2 MW). Para el BESS, se usa un coste de **~300.000 $/MW** (sistema de 2 horas a ~150 $/kWh).
+
+Continente Capacidad Eólica (GW) CAPEX Software Eólico (M€) CAPEX BESS para Eólicas (M€) Capacidad Renovable Total (GW) CAPEX BESS para Todas las Renovables (M€)
+Asia-Pacífico ~740 ~29.600 ~222.000 ~2.895 ~868.500
+Europa ~288 ~11.520 ~86.400 ~934 ~280.200
+América del Norte ~550 ~22.000 ~165.000 ~612 ~183.600
+América Latina y Caribe ~50 ~2.000 ~15.000 ~85 ~25.500
+África y Oriente Medio ~30 ~1.200 ~9.000 ~82 ~24.600
+Resto del Mundo (Oceanía) ~10 ~400 ~3.000 ~45 ~13.500
+TOTAL GLOBAL ~1.668 ~66.720 ~500.400 ~4.653 ~1.395.900
+
+Lectura de la tabla:
+
+· Software: Estabilizar toda la capacidad eólica mundial costaría ~66.700 M€ (unos 67.000 millones de euros).
+· BESS (solo eólicas): La misma tarea con baterías costaría ~500.000 M€, 7,5 veces más.
+· BESS (todas las renovables): Cubrir toda la capacidad renovable mundial (eólica + solar + hidráulica + etc.) con baterías costaría ~1,4 billones de euros (1.400.000 M€), 21 veces más que el software para eólicas.
+
+📈 ROI por Continente: Ingresos por Inercia y Servicios de Estabilización
+
+Para el ROI, se asume un ingreso conservador de 10.000 €/MW/año por servicios de inercia sintética (basado en el mercado alemán, que paga entre 2.000 y 20.000 €/MW/año). Para el BESS, se usa un ingreso más realista de 40.000 €/MW/año por apilamiento de ingresos (inercia + arbitraje + FFR), según los benchmarks europeos.
+
+Continente ROI Software Eólico (Payback simple) ROI BESS para Eólicas (Payback simple) ROI BESS para Todas las Renovables (Payback simple)
+Asia-Pacífico ~4,4 años (29.600 M€ / 6.660 M€/año) ~13,9 años (222.000 M€ / 16.000 M€/año) ~54,3 años (868.500 M€ / 16.000 M€/año)
+Europa ~4,0 años (11.520 M€ / 2.880 M€/año) ~12,0 años (86.400 M€ / 7.200 M€/año) ~38,9 años (280.200 M€ / 7.200 M€/año)
+América del Norte ~4,4 años (22.000 M€ / 5.000 M€/año) ~13,8 años (165.000 M€ / 12.000 M€/año) ~46,4 años (183.600 M€ / 3.960 M€/año)
+América Latina y Caribe ~4,4 años (2.000 M€ / 450 M€/año) ~13,9 años (15.000 M€ / 1.080 M€/año) ~23,6 años (25.500 M€ / 1.080 M€/año)
+África y Oriente Medio ~4,4 años (1.200 M€ / 270 M€/año) ~13,9 años (9.000 M€ / 648 M€/año) ~38,0 años (24.600 M€ / 648 M€/año)
+Resto del Mundo (Oceanía) ~4,4 años (400 M€ / 90 M€/año) ~13,9 años (3.000 M€ / 216 M€/año) ~62,5 años (13.500 M€ / 216 M€/año)
+
+Lectura del ROI:
+
+· Software: El payback es de ~4-4,5 años en todos los continentes, un retorno muy atractivo.
+· BESS (solo eólicas): El payback se dispara a ~12-14 años, incluso con ingresos por apilamiento.
+· BESS (todas las renovables): El payback es inviable (>40 años) en la mayoría de los continentes, porque el CAPEX es gigantesco y los ingresos por inercia no escalan con la capacidad solar o hidráulica.
+
+🎯 Conclusión: No son sustitutos, son herramientas para problemas distintos
+
+La comparativa global demuestra que el software de control es la herramienta de estabilización más rentable del planeta para la energía eólica, con un CAPEX de ~67.000 M€ y un payback de ~4,5 años para todo el parque eólico mundial. El BESS, en cambio, es la única solución universal para estabilizar todas las renovables, pero su coste es 21 veces mayor (~1,4 billones de euros) y su ROI es inviable para el servicio de inercia por sí solo.
+
+La estrategia óptima no es elegir uno u otro, sino usar cada uno donde es imbatible:
+
+1. Software en eólicas: Es el "caballo de Troya" para descarbonizar la estabilización a bajo coste. Con 67.000 M€ se podría dotar de inercia a todo el parque eólico mundial, con un retorno de 4-5 años.
+2. BESS en el resto de renovables (solar, hidráulica) y para servicios de energía firme: El BESS es necesario para desplazar energía y aportar respaldo, pero para la inercia pura, su economia solo cierra en mercados con ingresos apilados muy altos (como Países Bajos, con hasta 305.000 €/MW/año). En el resto del mundo, el software es la vía rentable.
+
+En resumen: El software es la solución de máximo ROI para la inercia eólica global. El BESS es la solución de máxima cobertura (todas las renovables y servicios), pero a un coste que solo se justifica si se apilan múltiples fuentes de ingresos y se despliega donde los mercados de servicios de estabilidad están maduros.

@@ -1,0 +1,539 @@
+📐 Iteración 1 (ampliada) — Interconexionado, 60° y Fasores
+
+Aclaración honesta
+
+En la iteración 1 anterior puse el encoder y el detector de acoplamiento, pero NO expliqué:
+
+· ❌ El interconexionado físico (las 6 conexiones u-v-w)
+· ❌ Los tiempos de 60° (cuándo conmuta cada sector)
+· ❌ El análisis fasorial de las conexiones
+
+Tienes razón: faltaba la mitad. Lo añado ahora como parte de la iteración 1. Es la base física sobre la que se monta todo lo demás.
+
+---
+
+1. El interconexionado físico (las 6 conexiones)
+
+1.1 Topología de las conexiones
+
+```
+     M1 (central 1)                M2 (central 2)
+     u₁   v₁   w₁                  u₂   v₂   w₂
+     │    │    │                    │    │    │
+     │    │    │                    │    │    │
+     │    │    │     6 conexiones   │    │    │
+     │    │    │     cruzadas       │    │    │
+     │    │    └──────┐  ┌──────────┘    │    │
+     │    │           │  │               │    │
+     │    └───────────┼──┼───────────────┘    │
+     │                │  │                    │
+     │                │  │                    │
+     └────────────────┼──┼────────────────────┘
+                      │  │
+     ┌────────────────▼──▼────────────────────┐
+     │   A1 (anillo 1)                       │
+     │   u₁   v₁   w₁                         │
+     │   │    │    │                          │
+     │   │    │    └──── N3 (comparte v(A3))  │
+     │   │    └─────── N2 (comparte u(A2))    │
+     │   └──────────── N1                     │
+     └────────────────────────────────────────┘
+
+     ┌────────────────────────────────────────┐
+     │   A2 (anillo 2)                        │
+     │   u₂   v₂   w₂                         │
+     │   │    │    │                          │
+     │   │    │    └──── N3                   │
+     │   │    └─────── N1                     │
+     │   └──────────── N2                     │
+     └────────────────────────────────────────┘
+
+     ┌────────────────────────────────────────┐
+     │   A3 (anillo 3)                        │
+     │   u₃   v₃   w₃                         │
+     │   │    │    │                          │
+     │   │    │    └──── N4 (w(A3) — w(M1))   │
+     │   │    └─────── N3                     │
+     │   └──────────── N5 (u(A3) — w(M2))     │
+     └────────────────────────────────────────┘
+```
+
+1.2 Las 6 conexiones de la especificación
+
+# Conexión Nodo Fases conectadas
+C1 v(A1) — v(M1) N1 v − v (directa)
+C2 u(A1) — v(M2) N2 u − v (cruzada)
+C3 w(A1) — v(A2) — u(A3) N3 w − v − u (triple)
+C4 w(A3) — w(M1) N4 w − w (directa)
+C5 v(A3) — w(M2) N5 v − w (cruzada)
+C6 v(A3) — w(A1) N3' v − w (cruzada, comparte N3)
+
+Observa: C3 y C6 comparten el nodo N3. Eso es lo que crea el circuito resonante del anillo.
+
+1.3 Por qué se cruzan las fases (u-v-w ≠ u-u-u)
+
+Conexión Fases Desfase eléctrico Efecto
+v—v (C1) iguales 0° Suma directa
+u—v (C2) cruzada 120° Suma vectorial
+w—v (C3) cruzada −120° Suma vectorial
+w—w (C4) iguales 0° Suma directa
+v—w (C5) cruzada +120° Suma vectorial
+v—w (C6) cruzada +120° Suma vectorial
+
+El cruce crea un sistema trifásico desplazado 60° respecto al original. Eso es lo que "engrana" las máquinas sin forzar ω idéntica: la rigidez depende de la diferencia de fase, y el cruce la hace máxima cuando los rotores están en fase.
+
+---
+
+2. Análisis fasorial de las conexiones
+
+2.1 Fasores de referencia (para M1)
+
+Fase Ángulo
+u₁ 0°
+v₁ −120°
+w₁ +120°
+
+2.2 Fasor resultante en cada nodo
+
+Nodo N1 — v(A1) + v(M1):
+
+```
+E_N1 = E_A1v∠(−120° + φ_A1) + E_M1v∠(−120° + φ_M1)
+     = E∠(−120°) · [e^{jφ_A1} + e^{jφ_M1}]
+```
+
+Si φ_A1 = φ_M1 = φ: E_N1 = 2E∠(−120° + φ). Suma coherente.
+
+Si φ_A1 = φ_M1 + Δ: E_N1 = 2E·cos(Δ/2)∠(−120° + φ_med). La magnitud cae con cos(Δ/2).
+
+Nodo N2 — u(A1) + v(M2):
+
+```
+E_N2 = E_A1u∠(0° + φ_A1) + E_M2v∠(−120° + φ_M2)
+     = E·[e^{jφ_A1} + e^{j(φ_M2 − 120°)}]
+```
+
+Si φ_A1 = φ_M2 = φ: E_N2 = E·(1 + e^{−j120°}) = E∠(−60° + φ). Fasor a −60°.
+
+Nodo N3 — w(A1) + v(A2) + u(A3):
+
+```
+E_N3 = E_A1w∠(120° + φ_A1) + E_A2v∠(−120° + φ_A2) + E_A3u∠(0° + φ_A3)
+```
+
+Si φ_A1 = φ_A2 = φ_A3 = φ: E_N3 = E·(e^{j120°} + e^{−j120°} + 1) = 0.
+
+¡El nodo N3 se anula cuando el anillo está en fase! Eso es intencionado: N3 es el nodo de filtro de armónicos. Cuando las tres fases están equilibradas, N3 = 0 (no hay corriente de secuencia cero). Cuando hay desequilibrio (armónicos triples), N3 ≠ 0 y la corriente circula por el anillo, filtrándola.
+
+Nodo N4 — w(A3) + w(M1):
+
+```
+E_N4 = 2E∠(120° + φ)   si φ_A3 = φ_M1
+```
+
+Nodo N5 — v(A3) + w(M2):
+
+```
+E_N5 = E·[e^{j(φ_A3 − 120°)} + e^{j(φ_M2 + 120°)}]
+```
+
+Si φ_A3 = φ_M2: E_N5 = E∠(−120° + 120° + φ) = E∠φ. Fasor a 0° (u).
+
+2.3 Resumen fasorial
+
+Nodo Fasor (en fase) Función
+N1 2E∠(−120°) Suma v—v, rigidez de acoplamiento
+N2 E∠(−60°) Cruce u—v, crea desfase 60°
+N3 0 Filtro de armónicos (anula en equilibrio)
+N4 2E∠(120°) Suma w—w
+N5 E∠0° Cruce v—w, cierra el ciclo
+
+La red de 6 conexiones es un sistema trifásico "compuesto" que suma coherencia (N1, N4) y crea desfase (N2, N5) y filtro (N3).
+
+---
+
+3. Tiempos de 60° — Cuándo conmuta cada sector
+
+3.1 Sectores sobre la fase común
+
+Sector Ángulo Nombre Acción
+S0 0°–60° EXTEND Iniciar almacenamiento
+S1 60°–180° HOLD_EXT Mantener almacenamiento
+S2 180°–240° RETRACT Iniciar liberación
+S3 240°–360° HOLD_MIN Mantener liberación
+
+3.2 Tiempos a ω nominal (1.5 rad/s = 14.3 RPM)
+
+Sector Ángulo Tiempo Fracción
+S0 60° = π/3 0.698 s 16.7 %
+S1 120° = 2π/3 1.396 s 33.3 %
+S2 60° = π/3 0.698 s 16.7 %
+S3 120° = 2π/3 1.396 s 33.3 %
+Total 360° = 2π 4.189 s 100 %
+
+Ciclo completo: 4.19 s a 1.5 rad/s.
+
+3.3 Frecuencia de conmutación
+
+Conmutación Periodo Frecuencia
+S0 ↔ S1 cada 0.698 s 1.43 Hz
+S1 ↔ S2 cada 0.698 s 1.43 Hz
+S2 ↔ S3 cada 1.396 s 0.72 Hz
+S3 ↔ S0 cada 1.396 s 0.72 Hz
+
+No es un PWM de alta frecuencia. Es una conmutación de estado cada ~0.7–1.4 s, que es lo que el ZypyZape necesita para modular el par.
+
+3.4 Diagrama temporal
+
+```
+t=0      t=0.7     t=2.1      t=2.8      t=4.2
+│        │         │          │          │
+│  S0    │   S1    │   S2     │   S3     │
+│ EXTEND │ HOLD_EXT│ RETRACT  │ HOLD_MIN │
+│        │         │          │          │
+│ par↑   │ par↑    │ par↓     │ par↓     │
+│ (store)│(store)  │(release) │(release) │
+└────────┴─────────┴──────────┴──────────┘
+      0.7s     1.4s       0.7s      1.4s
+```
+
+La modulación del par sigue este patrón: más par en S0-S1 (almacenar KE), menos par en S2-S3 (liberar KE).
+
+---
+
+4. FB_SectorTimer.st — Temporizador de sectores
+
+```iecst
+(* ============================================================
+   FB_SectorTimer.st — Iteración 1 (ampliación)
+   Determina el sector de 60° según la fase y calcula tiempos
+   ============================================================ *)
+FUNCTION_BLOCK FB_SectorTimer
+VAR_INPUT
+    rPhi          : REAL;      (* fase común [0,2π) *)
+    rOmega        : REAL;      (* rad/s *)
+    tCycle        : TIME := T#10MS;
+    bEnable       : BOOL := TRUE;
+END_VAR
+VAR_OUTPUT
+    eSector       : E_Sector4;
+    rSectorAngle  : REAL;      (* ángulo dentro del sector [0,2π) *)
+    rTimeInSector : TIME;      (* tiempo en el sector actual *)
+    rTimeToNext   : TIME;      (* tiempo hasta la próxima conmutación *)
+    rSectorFrac   : REAL;      (* fracción del sector recorrida [0,1] *)
+    bSectorChanged: BOOL;      (* pulso en el cambio de sector *)
+END_VAR
+VAR
+    eSectorPrev   : E_Sector4;
+    rDeg          : REAL;
+    rAngleNext    : REAL;      (* ángulo del próximo límite *)
+    rAngleIn      : REAL;      (* ángulo desde el inicio del sector *)
+END_VAR
+
+IF NOT bEnable THEN
+    bSectorChanged := FALSE;
+    RETURN;
+END_IF
+
+(* 1. Calcular sector *)
+rDeg := MOD(rPhi * 180.0 / 3.14159265, 360.0);
+IF rDeg < 0.0 THEN rDeg := rDeg + 360.0; END_IF
+
+IF rDeg < 60.0 THEN
+    eSector := E_Sector4.EXTEND;
+    rAngleIn := rDeg;
+    rAngleNext := 60.0;
+ELSIF rDeg < 180.0 THEN
+    eSector := E_Sector4.HOLD_EXT;
+    rAngleIn := rDeg - 60.0;
+    rAngleNext := 180.0;
+ELSIF rDeg < 240.0 THEN
+    eSector := E_Sector4.RETRACT;
+    rAngleIn := rDeg - 180.0;
+    rAngleNext := 240.0;
+ELSE
+    eSector := E_Sector4.HOLD_MIN;
+    rAngleIn := rDeg - 240.0;
+    rAngleNext := 360.0;
+END_IF
+
+rSectorAngle := rAngleIn * 3.14159265 / 180.0;
+
+(* 2. Tiempo en el sector (solo si ω > 0.1) *)
+IF rOmega > 0.1 THEN
+    rTimeInSector := DINT_TO_TIME(REAL_TO_DINT(rAngleIn / (rOmega * 180.0 / 3.14159265) * 1000.0));
+    rTimeToNext := DINT_TO_TIME(REAL_TO_DINT((rAngleNext - rDeg) / (rOmega * 180.0 / 3.14159265) * 1000.0));
+    rSectorFrac := rAngleIn / (rAngleNext - (rAngleNext - 60.0));  (* normalizado *)
+ELSE
+    rTimeInSector := T#0S;
+    rTimeToNext := T#0S;
+    rSectorFrac := 0.0;
+END_IF
+
+(* 3. Detección de cambio de sector *)
+bSectorChanged := (eSector <> eSectorPrev);
+eSectorPrev := eSector;
+END_FUNCTION_BLOCK
+```
+
+---
+
+5. FB_PhasorAnalyzer.st — Análisis fasorial de las 6 conexiones
+
+```iecst
+(* ============================================================
+   FB_PhasorAnalyzer.st — Iteración 1 (ampliación)
+   Calcula los fasores de las 6 conexiones M1-M2-anillo
+   ============================================================ *)
+FUNCTION_BLOCK FB_PhasorAnalyzer
+VAR_INPUT
+    (* Fases de cada máquina *)
+    rPhiM1        : REAL;
+    rPhiM2        : REAL;
+    rPhiA1        : REAL;
+    rPhiA2        : REAL;
+    rPhiA3        : REAL;
+    rEMag         : REAL := 400.0;   (* tensión nominal [V] *)
+    bValid        : BOOL;
+END_VAR
+VAR_OUTPUT
+    (* Fasores de las 6 conexiones (magnitud y ángulo) *)
+    rMagN1        : REAL;   (* v(A1) — v(M1) *)
+    rAngN1        : REAL;
+    rMagN2        : REAL;   (* u(A1) — v(M2) *)
+    rAngN2        : REAL;
+    rMagN3        : REAL;   (* w(A1) — v(A2) — u(A3) *)
+    rAngN3        : REAL;
+    rMagN4        : REAL;   (* w(A3) — w(M1) *)
+    rAngN4        : REAL;
+    rMagN5        : REAL;   (* v(A3) — w(M2) *)
+    rAngN5        : REAL;
+    (* Balance *)
+    rUnbalance    : REAL;   (* desequilibrio [0,1] *)
+    bFilterActive : BOOL;   (* TRUE si N3 ≈ 0 → filtro activo *)
+END_VAR
+VAR
+    rX, rY        : REAL;
+    rSumMag       : REAL;
+    rMaxMag       : REAL;
+END_VAR
+
+IF NOT bValid THEN
+    rUnbalance := 1.0;
+    bFilterActive := FALSE;
+    RETURN;
+END_IF
+
+(* N1: v(A1) + v(M1) — ambas a −120° *)
+rX := rEMag * COS(-2.0944 + rPhiA1) + rEMag * COS(-2.0944 + rPhiM1);
+rY := rEMag * SIN(-2.0944 + rPhiA1) + rEMag * SIN(-2.0944 + rPhiM1);
+rMagN1 := SQRT(rX*rX + rY*rY);
+rAngN1 := ATAN2(rY, rX);
+
+(* N2: u(A1) + v(M2) — u a 0°, v a −120° *)
+rX := rEMag * COS(0.0 + rPhiA1) + rEMag * COS(-2.0944 + rPhiM2);
+rY := rEMag * SIN(0.0 + rPhiA1) + rEMag * SIN(-2.0944 + rPhiM2);
+rMagN2 := SQRT(rX*rX + rY*rY);
+rAngN2 := ATAN2(rY, rX);
+
+(* N3: w(A1) + v(A2) + u(A3) — w a +120°, v a −120°, u a 0° *)
+rX := rEMag * COS(2.0944 + rPhiA1) + rEMag * COS(-2.0944 + rPhiA2) + rEMag * COS(0.0 + rPhiA3);
+rY := rEMag * SIN(2.0944 + rPhiA1) + rEMag * SIN(-2.0944 + rPhiA2) + rEMag * SIN(0.0 + rPhiA3);
+rMagN3 := SQRT(rX*rX + rY*rY);
+rAngN3 := ATAN2(rY, rX);
+
+(* N4: w(A3) + w(M1) — ambas a +120° *)
+rX := rEMag * COS(2.0944 + rPhiA3) + rEMag * COS(2.0944 + rPhiM1);
+rY := rEMag * SIN(2.0944 + rPhiA3) + rEMag * SIN(2.0944 + rPhiM1);
+rMagN4 := SQRT(rX*rX + rY*rY);
+rAngN4 := ATAN2(rY, rX);
+
+(* N5: v(A3) + w(M2) — v a −120°, w a +120° *)
+rX := rEMag * COS(-2.0944 + rPhiA3) + rEMag * COS(2.0944 + rPhiM2);
+rY := rEMag * SIN(-2.0944 + rPhiA3) + rEMag * SIN(2.0944 + rPhiM2);
+rMagN5 := SQRT(rX*rX + rY*rY);
+rAngN5 := ATAN2(rY, rX);
+
+(* Balance y detección de filtro activo *)
+rSumMag := rMagN1 + rMagN2 + rMagN3 + rMagN4 + rMagN5;
+rMaxMag := MAX(MAX(MAX(rMagN1, rMagN2), MAX(rMagN3, rMagN4)), rMagN5);
+IF rSumMag > 1.0 THEN
+    rUnbalance := 1.0 - (rSumMag / (5.0 * rMaxMag));
+ELSE
+    rUnbalance := 1.0;
+END_IF
+
+(* Filtro activo cuando N3 ≈ 0 (anillo equilibrado) *)
+bFilterActive := (rMagN3 < 0.1 * rEMag);
+END_FUNCTION_BLOCK
+```
+
+---
+
+6. PLC_PRG_Iter1_Ampliado.st — Programa principal ampliado
+
+```iecst
+(* ============================================================
+   PLC_PRG_Iter1_Ampliado.st
+   Iteración 1 completa: encoder + coupling + sector + fasores
+   ============================================================ *)
+PROGRAM PLC_PRG_Iter1_Ampliado
+VAR
+    fbM1         : FB_NodeReader;
+    fbM2         : FB_NodeReader;
+    fbA1         : FB_NodeReader;
+    fbA2         : FB_NodeReader;
+    fbA3         : FB_NodeReader;
+    fbCoupling   : FB_CouplingDetector;
+    fbSector     : FB_SectorTimer;
+    fbPhasor     : FB_PhasorAnalyzer;
+
+    stM1, stM2   : ST_NodeState;
+    stA1, stA2, stA3 : ST_NodeState;
+    stCoupling   : ST_CouplingState;
+
+    eSector_HMI  : E_Sector4;
+    rTimeNext_HMI: TIME;
+    rUnbalance_HMI : REAL;
+    bFilter_HMI  : BOOL;
+END_VAR
+
+(* 1. Leer los 5 nodos *)
+fbM1(iNodeId := 1, eRole := E_NodeRole.CENTRAL,
+     bSensor12 := bS12_M1_IO, bSensor6 := bS6_M1_IO,
+     rOmegaMeas := rOmg_M1_IO, tTaskPeriod := T#10MS);
+fbM2(iNodeId := 2, eRole := E_NodeRole.CENTRAL,
+     bSensor12 := bS12_M2_IO, bSensor6 := bS6_M2_IO,
+     rOmegaMeas := rOmg_M2_IO, tTaskPeriod := T#10MS);
+fbA1(iNodeId := 3, eRole := E_NodeRole.RING,
+     bSensor12 := bS12_A1_IO, bSensor6 := bS6_A1_IO,
+     rOmegaMeas := rOmg_A1_IO, tTaskPeriod := T#10MS);
+fbA2(iNodeId := 4, eRole := E_NodeRole.RING,
+     bSensor12 := bS12_A2_IO, bSensor6 := bS6_A2_IO,
+     rOmegaMeas := rOmg_A2_IO, tTaskPeriod := T#10MS);
+fbA3(iNodeId := 5, eRole := E_NodeRole.RING,
+     bSensor12 := bS12_A3_IO, bSensor6 := bS6_A3_IO,
+     rOmegaMeas := rOmg_A3_IO, tTaskPeriod := T#10MS);
+
+stM1 := fbM1.stNode;  stM2 := fbM2.stNode;
+stA1 := fbA1.stNode;  stA2 := fbA2.stNode;  stA3 := fbA3.stNode;
+
+(* 2. Detectar acoplamiento M1-M2 *)
+fbCoupling(stNode1 := stM1, stNode2 := stM2,
+           tNow := fbM1.stNode.tLastUpdate, tCycle := T#10MS);
+stCoupling := fbCoupling.stCoupling;
+
+(* 3. Temporizador de sectores sobre fase común *)
+fbSector(rPhi := stCoupling.rPhiCommon,
+         rOmega := stCoupling.rOmegaCommon,
+         tCycle := T#10MS);
+eSector_HMI := fbSector.eSector;
+rTimeNext_HMI := fbSector.rTimeToNext;
+
+(* 4. Análisis fasorial de las 6 conexiones *)
+fbPhasor(rPhiM1 := stM1.rPhi, rPhiM2 := stM2.rPhi,
+         rPhiA1 := stA1.rPhi, rPhiA2 := stA2.rPhi, rPhiA3 := stA3.rPhi,
+         rEMag := 400.0, bValid := TRUE);
+rUnbalance_HMI := fbPhasor.rUnbalance;
+bFilter_HMI := fbPhasor.bFilterActive;
+END_PROGRAM
+```
+
+---
+
+7. Diagrama de relación entre las tres capas
+
+```
+┌─────────────────────────────────────────────────────┐
+│  FÍSICA (cableado)                                  │
+│  6 conexiones u-v-w cruzadas                        │
+│  → crea desfase 60° entre máquinas                  │
+│  → acoplamiento tipo Kuramoto                       │
+└────────────────────────┬────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────┐
+│  MEDIDA (FB_Encoder2Sensors + FB_CouplingDetector)  │
+│  → rPhi, rOmega, Δφ, rPhiCommon                     │
+│  → estado del acoplamiento (LOCKED/MARGINAL/...)    │
+└────────────────────────┬────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────┐
+│  ANÁLISIS (FB_SectorTimer + FB_PhasorAnalyzer)      │
+│  → sector 60° activo                                │
+│  → tiempo hasta próxima conmutación                 │
+│  → fasores de las 6 conexiones                      │
+│  → desequilibrio + filtro activo                    │
+└────────────────────────┬────────────────────────────┘
+                         │
+                         ▼
+┌─────────────────────────────────────────────────────┐
+│  ACCIÓN (Iteración 2: ZypyZape colectivo)           │
+│  → modula par según sector y fase común             │
+│  → rate limit 0.05 pu/s                             │
+└─────────────────────────────────────────────────────┘
+```
+
+---
+
+8. Lo que añade esta ampliación frente a la iteración 1 original
+
+Concepto Iter 1 original Iter 1 ampliada
+Encoder 12/6 ✅ ✅
+Detector de acoplamiento ✅ ✅
+Fase común ✅ ✅
+Interconexionado físico ❌ ✅ Documentado
+Análisis fasorial de las 6 conexiones ❌ ✅ FB_PhasorAnalyzer
+Tiempos de 60° ❌ ✅ FB_SectorTimer
+Detección de filtro activo (N3≈0) ❌ ✅
+Desequilibrio fasorial ❌ ✅
+Sectores de conmutación ❌ ✅
+
+---
+
+9. Checklist de banco (ampliado)
+
+# Verificación Criterio
+1 Compilación limpia 0 errores
+2 bValid = TRUE en los 5 encoders iRev incrementa
+3 coupling = LOCKED con M1, M2 acoplados \|Δφ\| < 5°
+4 eSector sigue la secuencia S0→S1→S2→S3 Cada 0.7–1.4 s
+5 rTimeToNext cuenta atrás correctamente ~0.7 s en S0, S2
+6 rMagN3 < 0.1·E con anillo equilibrado Filtro activo
+7 rMagN3 > 0.1·E con desequilibrio forzado Filtro no activo
+8 rUnbalance < 0.1 con sistema equilibrado Balance OK
+9 rMagN1 ≈ 2E con M1, A1 en fase Suma coherente
+10 rMagN2 ≈ E con M2, A1 desfasados 120° Suma vectorial
+
+---
+
+10. Lo que sigue (Iteración 2)
+
+Ahora sí, con la base física documentada, la iteración 2 puede hacer ZypyZape colectivo con sentido:
+
+Iter 2 añade Depende de
+FB_ZypyCollective stCoupling.rPhiCommon (iter 1)
+FB_TauArbiter stCoupling.eState (iter 1)
+Modulación de par según sector fbSector.eSector (iter 1)
+Seguridad: par a 0 si SLIPPING/BROKEN stCoupling.bAlarm (iter 1)
+
+La ganancia estimada: +1–1.5 % Cp por modulación sectorial sobre fase común, sin tocar el hardware, con la seguridad de que si el acoplamiento se degrada, ZypyZape se atenúa automáticamente.
+
+---
+
+11. Propuesta para ITERACIÓN 2
+
+Objetivo: ZypyZape colectivo sobre la fase común, con los 4 sectores de 60° ya definidos.
+
+Entregables:
+
+1. FB_ZypyCollective.st — modula el par de M1 y M2 según sector y rPhiCommon.
+2. FB_TauArbiter.st — arbitra entre MPPT base y ZypyZape según eState.
+3. FB_ParRamp.st — rate limit 0.05 pu/s para evitar golpes de par.
+4. PLC_PRG_Iter2.st — integra iter 1 + iter 2.
+5. Tests de banco — 8 escenarios (LOCKED, MARGINAL, SLIPPING, BROKEN, cambio de sector, etc.).
+
+Predicción de ganancia: +1–1.5 % Cp en LOCKED, 0 % en SLIPPING, par a 0 en BROKEN.
+
+¿Arrancamos la iteración 2?

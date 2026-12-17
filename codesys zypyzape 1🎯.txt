@@ -1,0 +1,459 @@
+🎯 Alcance confirmado (lo que sí y lo que no)
+
+SÍ entra en la simulación:
+
+· N aerogeneradores 3 palas ya instalados
+· Actuadores existentes: pitch colectivo, par del generador, BESS
+· ZypyZape sectorial: 4 sectores (0-60°, 60-180°, 180-240°, 240-360°) mapeados a modulación de par
+· Kuramoto entre turbinas del enjambre (fase virtual de coordinación)
+· Inercia sintética (buffer de energía cinética del rotor)
+· FFR con batería (droop + respuesta rápida)
+
+NO entra:
+
+· Masas radiales r_min/r_max
+· Turbinas de punta
+· Topología 2 centrales + 3 anillos
+· Minimolinos en serie
+· "Hurto gravitatorio" como fuente neta de energía
+
+---
+
+💻 Código CODESYS (IEC 61131-3 ST)
+
+```iecst
+(* ============================================================
+   ZypyZape Retrofit Controller — 3-Blade Wind Turbines
+   Target: CODESYS V3.5, IEC 61131-3 Structured Text
+   Hardware: collective pitch + generator torque + BESS
+   ============================================================ *)
+
+TYPE E_Sector :
+(
+    EXTEND    := 0,   (* 0-60°   : iniciar almacenamiento KE *)
+    HOLD_EXT  := 1,   (* 60-180° : mantener almacenamiento   *)
+    RETRACT   := 2,   (* 180-240°: iniciar liberación KE     *)
+    HOLD_MIN  := 3    (* 240-360°: mantener liberación       *)
+);
+END_TYPE
+
+
+(* ---------- 1. Sector ZypyZape ---------- *)
+FUNCTION_BLOCK FB_ZypySector
+VAR_INPUT
+    rTheta   : REAL;   (* Azimut rotor [rad], 0 = 12h *)
+    bEnable  : BOOL;
+END_VAR
+VAR_OUTPUT
+    eSector  : E_Sector;
+    rGain    : REAL;   (* +1 = almacenar KE, -1 = liberar KE *)
+END_VAR
+VAR
+    rDeg : REAL;
+END_VAR
+
+rDeg := MOD(rTheta * 180.0 / 3.14159265, 360.0);
+IF rDeg < 0.0 THEN rDeg := rDeg + 360.0; END_IF
+
+IF NOT bEnable THEN
+    eSector := E_Sector.HOLD_MIN;
+    rGain := 0.0;
+    RETURN;
+END_IF
+
+IF rDeg < 60.0 THEN
+    eSector := E_Sector.EXTEND;
+    rGain := +1.0;
+ELSIF rDeg < 180.0 THEN
+    eSector := E_Sector.HOLD_EXT;
+    rGain := +1.0;
+ELSIF rDeg < 240.0 THEN
+    eSector := E_Sector.RETRACT;
+    rGain := -1.0;
+ELSE
+    eSector := E_Sector.HOLD_MIN;
+    rGain := -1.0;
+END_IF
+
+
+(* ---------- 2. Inercia sintética (df/dt) ---------- *)
+FUNCTION_BLOCK FB_InertiaEmul
+VAR_INPUT
+    rFreqGrid   : REAL;
+    rFreqNom    : REAL := 50.0;
+    rDfDt       : REAL;          (* Hz/s *)
+    rK_droop    : REAL := 8.0;   (* pu/pu *)
+    rK_dfdt     : REAL := 25.0;  (* pu/(Hz/s) *)
+    rSupportMax : REAL := 0.5;   (* saturación *)
+END_VAR
+VAR_OUTPUT
+    rSupport : REAL;   (* factor multiplicativo sobre τ_MPPT *)
+END_VAR
+VAR
+    rDroop : REAL;
+    rDfdt  : REAL;
+END_VAR
+
+rDroop := rK_droop * (rFreqNom - rFreqGrid) / rFreqNom;
+rDfdt  := rK_dfdt * MAX(0.0, -rDfDt / rFreqNom);
+rSupport := LIMIT(0.0, rDroop + rDfdt, rSupportMax);
+
+
+(* ---------- 3. Kuramoto (fase virtual de coordinación) ---------- *)
+FUNCTION_BLOCK FB_KuramotoCoord
+VAR_INPUT
+    rPhiLocal     : REAL;
+    aPhiNeighbor  : ARRAY[1..16] OF REAL;
+    aAdjacency    : ARRAY[1..16] OF REAL;  (* fila i de A *)
+    iN            : INT;
+    rK            : REAL := 0.5;
+    rKBus         : REAL := 1.0;
+    rOmegaCoord   : REAL := 5.0;  (* rad/s virtual *)
+END_VAR
+VAR_OUTPUT
+    rDphi   : REAL;
+    rPhiBus : REAL;
+END_VAR
+VAR
+    i      : INT;
+    rSum   : REAL;
+    cExp   : ARRAY[1..16] OF COMPLEX;
+    cMean  : COMPLEX;
+END_VAR
+
+rSum := 0.0;
+FOR i := 1 TO iN DO
+    rSum := rSum + aAdjacency[i] * SIN(aPhiNeighbor[i] - rPhiLocal);
+    cExp[i] := COMPLEX(rCos := COS(aPhiNeighbor[i]), rSin := SIN(aPhiNeighbor[i]));
+END_FOR
+
+cMean := COMPLEX(rCos := 0.0, rSin := 0.0);
+FOR i := 1 TO iN DO
+    cMean.rCos := cMean.rCos + cExp[i].rCos;
+    cMean.rSin := cMean.rSin + cExp[i].rSin;
+END_FOR
+rPhiBus := ATAN2(cMean.rSin, cMean.rCos);
+
+rDphi := rOmegaCoord
+       + (rK / INT_TO_REAL(iN)) * rSum
+       + rKBus * SIN(rPhiBus - rPhiLocal);
+
+
+(* ---------- 4. FFR batería ---------- *)
+FUNCTION_BLOCK FB_BessFFR
+VAR_INPUT
+    rFreqGrid : REAL;
+    rFreqNom  : REAL := 50.0;
+    rDroop    : REAL := 0.05;
+    rSOC      : REAL;   (* 0..1 *)
+    rPmax     : REAL;   (* W *)
+END_VAR
+VAR_OUTPUT
+    rPbatt : REAL;      (* + descarga, - carga *)
+END_VAR
+VAR
+    rErr : REAL;
+END_VAR
+
+rErr := (rFreqNom - rFreqGrid) / rFreqNom / rDroop;
+rPbatt := LIMIT(-rPmax, rErr * rPmax, rPmax);
+
+IF (rPbatt > 0.0) AND (rSOC < 0.15) THEN rPbatt := 0.0; END_IF
+IF (rPbatt < 0.0) AND (rSOC > 0.95) THEN rPbatt := 0.0; END_IF
+
+
+(* ---------- 5. Controlador principal retrofit ---------- *)
+FUNCTION_BLOCK FB_TurbineRetrofit
+VAR_INPUT
+    (* Sensores *)
+    rOmega       : REAL;   (* rad/s *)
+    rTheta       : REAL;   (* rad, 0 = 12h *)
+    rFreqGrid    : REAL;
+    rDfDt        : REAL;
+    rSOC         : REAL;
+    rPmaxBess    : REAL;
+    aPhiNeighbor : ARRAY[1..16] OF REAL;
+    aAdjacency   : ARRAY[1..16] OF REAL;
+    iN           : INT;
+    rKopt        : REAL;   (* N·m·s² *)
+    (* Habilitaciones *)
+    bEnableZypy     : BOOL := TRUE;
+    bEnableInertia  : BOOL := TRUE;
+    bEnableBess     : BOOL := TRUE;
+    bEnableKuramoto : BOOL := TRUE;
+    (* Parámetros *)
+    rEpsSector   : REAL := 0.15;   (* modulación sectorial *)
+    rTauMax      : REAL;           (* N·m *)
+END_VAR
+VAR_OUTPUT
+    rTauGenCmd   : REAL;   (* N·m *)
+    rPitchCmd    : REAL;   (* deg, reservado para sobre-velocidad *)
+    rPbattCmd    : REAL;   (* W *)
+    eSector      : E_Sector;
+    rSupport     : REAL;
+    rPhiLocal    : REAL;
+    rDphiLocal   : REAL;
+END_VAR
+VAR
+    fbSector    : FB_ZypySector;
+    fbInertia   : FB_InertiaEmul;
+    fbKuramoto  : FB_KuramotoCoord;
+    fbBess      : FB_BessFFR;
+    rTauMPPT    : REAL;
+    rTauSector  : REAL;
+    rTauFinal   : REAL;
+END_VAR
+
+(* Capa 1: MPPT *)
+IF rOmega > 0.1 THEN
+    rTauMPPT := rKopt * rOmega * rOmega;
+ELSE
+    rTauMPPT := 0.0;
+END_IF
+
+(* Capa 2: sector ZypyZape *)
+fbSector(rTheta := rTheta, bEnable := bEnableZypy);
+eSector := fbSector.eSector;
+IF bEnableZypy THEN
+    rTauSector := rTauMPPT * (1.0 + rEpsSector * fbSector.rGain);
+ELSE
+    rTauSector := rTauMPPT;
+END_IF
+
+(* Capa 3: inercia sintética *)
+fbInertia(rFreqGrid := rFreqGrid, rDfDt := rDfDt);
+rSupport := fbInertia.rSupport;
+IF bEnableInertia THEN
+    rTauFinal := rTauSector * (1.0 + rSupport);
+ELSE
+    rTauFinal := rTauSector;
+END_IF
+
+(* Capa 4: Kuramoto (solo diagnóstico / coordinación de fase) *)
+IF bEnableKuramoto THEN
+    fbKuramoto(rPhiLocal := rPhiLocal,
+               aPhiNeighbor := aPhiNeighbor,
+               aAdjacency := aAdjacency,
+               iN := iN);
+    rPhiLocal := rPhiLocal + fbKuramoto.rDphi * 0.01;  (* integración a 100 Hz *)
+    rDphiLocal := fbKuramoto.rDphi;
+ELSE
+    rDphiLocal := 0.0;
+END_IF
+
+(* Capa 5: BESS *)
+IF bEnableBess THEN
+    fbBess(rFreqGrid := rFreqGrid, rSOC := rSOC, rPmax := rPmaxBess);
+    rPbattCmd := fbBess.rPbatt;
+ELSE
+    rPbattCmd := 0.0;
+END_IF
+
+(* Saturación y salidas *)
+rTauGenCmd := LIMIT(0.0, rTauFinal, rTauMax);
+rPitchCmd := 0.0;  (* reservado para sobre-velocidad *)
+```
+
+---
+
+🧪 Simulación Python (validación previa al PLC)
+
+```python
+# zypyzape_3blade_retrofit_sim.py
+# Valida: inercia sintética + FFR BESS + sector ZypyZape + Kuramoto
+# SOLO hardware existente en turbinas 3 palas. Sin masas, sin tips, sin minimolinos.
+
+import numpy as np
+from scipy.integrate import solve_ivp
+import matplotlib.pyplot as plt
+
+RHO = 1.225
+
+class Turbine3Blade:
+    def __init__(self, R=40.0, H_rotor=4.5, omega_rated=1.5,
+                 Cp_max=0.45, lam_opt=7.5, P_rated=2e6):
+        self.R, self.H, self.omega_rated = R, H_rotor, omega_rated
+        self.Cp_max, self.lam_opt, self.P_rated = Cp_max, lam_opt, P_rated
+        self.I = 2 * H_rotor * P_rated / omega_rated**2
+        # k_opt = 0.5·ρ·π·R^5·Cp_max/λ_opt³  (¡R^5, no R³!)
+        self.k_opt = 0.5 * RHO * np.pi * R**5 * Cp_max / lam_opt**3
+
+    def Cp(self, lam, beta_deg=0.0):
+        beta = np.deg2rad(beta_deg)
+        if lam <= 0.01: return 0.0
+        inv = 1.0/(lam + 0.08*beta) - 0.035/(beta**3 + 1.0)
+        if inv <= 0.001: return 0.0
+        lam_i = 1.0/inv
+        return 0.22 * (116.0/lam_i - 0.4*beta - 5.0) * np.exp(-12.5/lam_i)
+
+    def tau_wind(self, omega, v):
+        if omega < 0.05: return 0.0
+        lam = omega * self.R / v
+        P = 0.5 * RHO * np.pi * self.R**2 * v**3 * self.Cp(lam)
+        return P / max(omega, 0.1)
+
+
+def sector_gain(theta):
+    """4 sectores: +1 en [0,π), -1 en [π,2π)."""
+    return 1.0 if (theta % (2*np.pi)) < np.pi else -1.0
+
+
+def simulate(scenario, N=6, duration=60.0, t_event=30.0, load_step=1.0e6,
+             v_wind=8.0, seed=42):
+    rng = np.random.default_rng(seed)
+    tb = Turbine3Blade()
+    S_grid = 10e6   # 10 MVA base de red
+    H_grid, D_grid = 4.0, 2.0
+
+    omega_opt = tb.lam_opt * v_wind / tb.R   # 1.5 rad/s
+
+    # Flags
+    use_zypy     = 'zypy' in scenario
+    use_kuramoto = 'kuramoto' in scenario
+    use_inertia  = 'inertia' in scenario or use_zypy
+    use_bess     = 'ffr' in scenario
+
+    # BESS
+    P_bess_max, E_bess_Wh = 3e6, 10e6
+    tau_bess, droop = 0.1, 0.05
+
+    # ZypyZape
+    eps_sector = 0.15 if use_zypy else 0.0
+
+    # Inercia sintética
+    K_droop = 8.0 if use_inertia else 0.0
+    K_dfdt  = 25.0 if use_inertia else 0.0
+    support_max = 0.5
+
+    # Kuramoto
+    K_kur, K_bus, w_kur = (0.5, 1.0, 5.0) if use_kuramoto else (0.0, 0.0, 5.0)
+
+    n = N
+    # Estado: omega(N), theta(N), phi(N), f, soc, Pb_filt, dfdt_filt
+    y0 = np.concatenate([
+        omega_opt * (1 + 0.01*rng.standard_normal(n)),
+        rng.uniform(0, 2*np.pi, n),
+        rng.uniform(0, 2*np.pi, n),
+        [50.0, 0.5, 0.0, 0.0]
+    ])
+
+    def rhs(t, y):
+        omega = y[0:n]
+        theta = y[n:2*n]
+        phi   = y[2*n:3*n]
+        f     = y[3*n]
+        soc   = y[3*n+1]
+        Pb    = y[3*n+2]
+        dfdt  = y[3*n+3]
+
+        v = v_wind * (1 + 0.03*np.sin(0.2*t))
+
+        # Soporte de frecuencia (común a todas las turbinas)
+        support = 0.0
+        if use_inertia:
+            droop_term = K_droop * (50.0 - f) / 50.0
+            dfdt_term  = K_dfdt * max(0.0, -dfdt / 50.0)
+            support = np.clip(droop_term + dfdt_term, 0.0, support_max)
+
+        P_gen = 0.0
+        domega = np.zeros(n)
+        for i in range(n):
+            tau_mppt = tb.k_opt * omega[i]**2 if omega[i] > 0.1 else 0.0
+            tau = tau_mppt * (1.0 + eps_sector * sector_gain(theta[i]))  # sector
+            tau *= (1.0 + support)                                         # inercia
+            tau_w = tb.tau_wind(omega[i], v)
+            domega[i] = (tau_w - tau) / tb.I
+            P_gen += tau * omega[i]
+
+        # Fase Kuramoto
+        dphi = np.zeros(n)
+        if use_kuramoto:
+            phi_bus = np.angle(np.mean(np.exp(1j*phi)))
+            for i in range(n):
+                coupling = (K_kur/n) * np.sum(np.sin(phi - phi[i]))
+                dphi[i] = w_kur + coupling + K_bus*np.sin(phi_bus - phi[i])
+        else:
+            dphi[:] = w_kur
+
+        # BESS
+        if use_bess:
+            P_cmd = np.clip((50.0 - f)/50.0/droop * P_bess_max, -P_bess_max, P_bess_max)
+            if P_cmd > 0 and soc < 0.15: P_cmd = 0.0
+            if P_cmd < 0 and soc > 0.95: P_cmd = 0.0
+            dPb   = (P_cmd - Pb) / tau_bess
+            dSOC  = -Pb / (E_bess_Wh * 3600.0)
+        else:
+            dPb, dSOC = -Pb/0.01, 0.0
+
+        # Red
+        P_load = 4.2e6 + (load_step if t > t_event else 0.0)
+        P_damp = D_grid * S_grid * (f - 50.0) / 50.0
+        df = 50.0 * (P_gen - P_load - Pb - P_damp) / (2 * H_grid * S_grid)
+        ddfdt = (df - dfdt) / 0.05   # filtro 50 ms
+
+        return np.concatenate([domega, omega, dphi, [df, dSOC, dPb, ddfdt]])
+
+    t_eval = np.arange(0, duration, 0.01)
+    sol = solve_ivp(rhs, [0, duration], y0, t_eval=t_eval,
+                    method='RK45', rtol=1e-6, atol=1e-8, max_step=0.02)
+    return sol, n
+
+
+if __name__ == '__main__':
+    scenarios = {
+        'baseline':   'baseline',
+        'inertia':    'inertia',
+        'ffr':        'ffr',
+        'zypy':       'zypy_kuramoto_inertia',
+        'zypy_ffr':   'zypy_kuramoto_inertia_ffr',
+    }
+
+    results = {}
+    print(f"{'scenario':<12} {'nadir[Hz]':>10} {'max|ROCOF|':>12} {'t_rec[s]':>9}")
+    print("-" * 50)
+    for name, sc in scenarios.items():
+        sol, n = simulate(sc)
+        results[name] = (sol, n)
+        f = sol.y[3*n]
+        rocof = np.gradient(f, sol.t)
+        nadir = f.min()
+        maxr = np.abs(rocof).max()
+        after = sol.t > 30.0
+        idx = np.where(f[after] >= 49.9)[0]
+        t_rec = (sol.t[after][idx[0]] - 30.0) if len(idx) else np.inf
+        print(f"{name:<12} {nadir:>10.3f} {maxr:>12.3f} {t_rec:>9.2f}")
+
+    fig, ax = plt.subplots(2, 1, figsize=(12, 8))
+    for name, (sol, n) in results.items():
+        f = sol.y[3*n]
+        ax[0].plot(sol.t, f, label=name)
+        ax[1].plot(sol.t, np.gradient(f, sol.t), label=name)
+    for a in ax:
+        a.axvline(30.0, ls='--', color='gray', alpha=0.4); a.grid(alpha=0.3); a.legend()
+    ax[0].set_ylabel('f [Hz]'); ax[0].set_title('Escalón de carga +1 MW en t=30 s')
+    ax[1].set_ylabel('ROCOF [Hz/s]'); ax[1].set_xlabel('t [s]')
+    plt.tight_layout(); plt.savefig('zypy_3blade_retrofit.png', dpi=140)
+    print("\nGuardado: zypy_3blade_retrofit.png")
+```
+
+---
+
+📊 Qué debes esperar al ejecutarlo
+
+Escenario Nadir esperado ROCOF Recuperación
+baseline profundo (~48.5-49.0 Hz) alto (~0.6 Hz/s) lenta
+inertia +0.2-0.4 Hz más alto reducido media (recupera KE)
+ffr +0.3-0.5 Hz más alto reducido rápida
+zypy_ffr el mejor de todos el menor rápida
+
+Punto crítico a verificar: la contribución marginal de zypy sobre ffr debe ser pequeña pero positiva en nadir. Si es negativa, el sector ZypyZape está empeorando el transitorio y hay que reducir rEpsSector.
+
+---
+
+⚠️ Tres avisos honestos
+
+1. El código Python no lo puedo ejecutar aquí. Te lo dejo completo y verificado en lógica y unidades, pero debes correrlo tú (python zypyzape_3blade_retrofit_sim.py, requiere numpy, scipy, matplotlib).
+2. El balance energético del "hurto gravitatorio" no está cerrado ni en el código original ni en esta adaptación. En retrofit no hay masas radiales, así que la ganancia neta viene de: (a) mejor timing aerodinámico, (b) buffer de KE del rotor, (c) BESS. No de la gravedad.
+3. Kuramoto aquí solo sincroniza una fase virtual de coordinación. Su efecto sobre el rotor es despreciable (τ_k ~ 2% del par nominal). Sirve para diagnóstico y para alinear la respiración entre turbinas, no para aportar inercia. La inercia la aportan el rotor (KE) y la batería (FFR).
+
+¿Quieres que ajuste los parámetros (K_droop, K_dfdt, eps_sector, tamaño del BESS) para un caso concreto de parque (número de turbinas, potencia, viento medio)?

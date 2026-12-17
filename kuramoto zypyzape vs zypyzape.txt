@@ -1,0 +1,48 @@
+La comparativa entre las dos alternativas de software revela una conclusión estratégica clara: el ZypyZape puro (sin acoplamiento eléctrico) es el producto de mayor retorno y menor riesgo para entrar al mercado nacional, mientras que el Kuramoto Eléctrico es la tecnología superior en prestaciones de red y la única con potencial real para exportar servicios de balance a Europa.
+
+💰 CAPEX y ROI: Software Puro vs. Software con Acoplamiento
+
+El ZypyZape puro es una capa de control que se instala sobre el hardware existente. El Kuramoto Eléctrico requiere, además, el cableado de las 6 conexiones u-v-w entre máquinas.
+
+Concepto ZypyZape Puro (Solo Software) Kuramoto Eléctrico + ZypyZape
+CAPEX por turbina 55–87 k€ (PLC, Safety, encoders, cyber) 117 k€ (añade cableado de potencia, bornes, protecciones)
+CAPEX para 5 turbinas ~1,4 M€ ~2,6 M€ (el hardware de acoplamiento duplica la inversión)
+Payback 4–5 años (con servicios de red y mejora de Cp) 6–7 años (el sobrecoste del cableado se compensa con mejores servicios)
+VAN (6%, 20 años) +1,1 a +2,6 M€ +0,8 a +1,5 M€ (el mayor CAPEX reduce el VAN)
+TIR 13–24% 13–19% (ligeramente inferior por el mayor desembolso)
+
+Conclusión financiera: el ZypyZape puro es la opción más rentable para empezar, con un payback de 4–5 años y un TIR de hasta el 24%. El Kuramoto Eléctrico es una inversión mayor que solo se justifica si se busca maximizar las prestaciones técnicas y el acceso a mercados de servicios de estabilidad.
+
+⚡ Prestaciones a la Red: ¿Qué tecnología es Superior?
+
+Prestación ZypyZape Puro Kuramoto Eléctrico + ZypyZape
+Inercia Sintética Aporta inercia del rotor (hasta 3,2 MW × 2 s por cada 5 turbinas). No es síncrona, es emulada por software. Inercia física real por acoplamiento eléctrico. Proporciona una respuesta inercial instantánea y más robusta que la emulación por software.
+Filtrado de Armónicos ❌ No aplica. No tiene la topología para cancelar armónicos de secuencia cero. ✅ Filtro pasivo N3: reduce THD en un 30–50% al cancelar los armónicos triples (3º, 9º, 15º).
+Respuesta de Frecuencia Droop local (respuesta rápida pero limitada por la energía del rotor). Droop + inercia física + FFR con BESS (si se instala). Respuesta más completa y sostenida.
+Sincronización de Fase ❌ No sincroniza la fase de las máquinas. Cada turbina modula su par de forma independiente. ✅ Sincronización tipo Kuramoto: las 6 conexiones acoplan las fases, reduciendo corrientes circulantes y fatiga mecánica.
+
+Conclusión técnica: el Kuramoto Eléctrico es superior en prestaciones de red (inercia real, filtrado de armónicos, sincronización). El ZypyZape puro es un buen aporte de inercia emulada, pero no puede competir en calidad de onda ni en la robustez de la respuesta inercial.
+
+🎯 Capacidad de Acaparar Mercado
+
+Mercado ZypyZape Puro Kuramoto Eléctrico + ZypyZape
+Mercado Nacional (España) ✅ Altamente escalable. El retrofit es individual por turbina, sin necesidad de obra civil. Se puede desplegar en miles de molinos de forma modular. ⚠️ Escalabilidad limitada. Requiere cablear las 6 conexiones entre grupos de máquinas. Es viable en parques nuevos o en repotenciaciones, pero más complejo en parques existentes con layout disperso.
+Mercado Europeo (Exportación de Servicios) ⚠️ Limitado. La inercia emulada por software es menos valorada en mercados que exigen inercia física o grid-forming nativo (como el futuro mercado alemán). ✅ Alto potencial. Es la única tecnología que puede ofrecer inercia física real y filtrado de armónicos a través de las interconexiones, posicionándose como un proveedor de servicios de estabilidad para el sur de Europa.
+Mercado de Retrofit ✅ Inmenso. Se dirige a los 22.433 aerogeneradores existentes en España. ⚠️ Nicho. Se dirige a parques con topología adecuada (grupos de máquinas cercanas) o a instalaciones nuevas.
+
+Conclusión de mercado: el ZypyZape puro es el producto más escalable y con mayor capacidad de acaparar el mercado nacional de retrofit. El Kuramoto Eléctrico es una tecnología de nicho pero de alto valor para mercados que exigen prestaciones de red superiores (Europa, servicios de estabilidad).
+
+📊 Resumen y Recomendación Estratégica
+
+Criterio Ganador Justificación
+CAPEX / ROI ZypyZape Puro Inversión de 1,4 M€ vs 2,6 M€, payback de 4–5 años vs 6–7 años.
+Prestaciones de Red Kuramoto Eléctrico Inercia física real, filtrado de armónicos, sincronización de fase.
+Escalabilidad Nacional ZypyZape Puro Despliegue modular sin obra civil, aplicable a cualquier turbina.
+Potencial Europeo Kuramoto Eléctrico Único con capacidad de ofrecer inercia física y filtrado a través de interconexiones.
+
+La estrategia óptima es en dos fases:
+
+1. Fase 1 (2026–2028) - Despliegue Nacional con ZypyZape Puro: Instalar el software en miles de aerogeneradores para capturar una cuota significativa del mercado de servicios de ajuste español, que ya mueve 3.900 millones de euros anuales. El bajo CAPEX y el rápido payback permiten un despliegue masivo y generan los fondos para la Fase 2.
+2. Fase 2 (2028–2030) - Diferenciación y Exportación con Kuramoto Eléctrico: Implementar el acoplamiento eléctrico en los parques más estratégicos (cercanos a interconexiones o con layout adecuado) para ofrecer servicios de estabilidad de alta calidad (inercia física, filtrado N3) a mercados europeos, aprovechando el futuro mercado de inercia que ya se está creando en Alemania.
+
+En resumen: el ZypyZape puro es el caballo de Troya para entrar al mercado; el Kuramoto Eléctrico es el producto premium para dominar el segmento de altas prestaciones.

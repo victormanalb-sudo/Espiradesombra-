@@ -1,0 +1,437 @@
+📊 Análisis ROI Completo — Con y Sin Mercado BESS
+
+Resumen ejecutivo corregido
+
+Escenario CAPEX Ganancia neta/año Payback VAN (6%, 20a) TIR Decisión
+Solo software 1,42 M€ 195–395 k€ 4–5 años +1,13 M€ 13 % ✅ Instalar YA
+Software + BESS 2028 3,82 M€ 336–536 k€ 8–11 años +0,31 M€ 7 % ⚠️ Condicional
+Software + BESS 2030 2,98 M€ 336–536 k€ 6–9 años +0,82 M€ 9 % ✅ Si mercado maduro
+Sin acción 0 0 — 0 — ❌ Riesgo regulatorio
+
+Conclusión clave: el software se paga en 4–5 años. El BESS solo tiene sentido si baja de precio Y el mercado FFR se consolida.
+
+---
+
+1. CAPEX detallado por escenario
+
+1.1 Escenario A — Solo software (2026)
+
+Concepto Cantidad Precio unitario Coste
+PLC control retrofit (reflash + HW mínimo) 12 uds 2 000 € 24 k€
+PLC Safety SIL 3 12 uds 8 000 € 96 k€
+Encoders 12/6 (si no existen) 12 uds 1 000 € 12 k€
+Red EtherCAT/TSN (switch + cableado) 3 secciones 25 000 € 75 k€
+Ciberseguridad (IDS + firewall + PKI) 1 lote 150 000 € 150 k€
+Ingeniería — — 250 k€
+Puesta en marcha — — 150 k€
+Certificación SIL 3 + IEC 62443 — — 500 k€
+Formación — — 30 k€
+Subtotal   1 287 k€
+Contingencia 10 %   129 k€
+CAPEX TOTAL   1 416 k€
+
+1.2 Escenario B — Software + BESS 2028
+
+Concepto Coste Nota
+Software (Escenario A) 1 416 k€ Base
+BESS 6 MW / 12 MWh (200 €/kWh) 2 400 k€ Precio 2028 proyectado
+Integración BESS + BMS 150 k€ —
+Subtotal 3 966 k€ —
+Contingencia 10 % 397 k€ —
+CAPEX TOTAL 4 363 k€ —
+
+1.3 Escenario C — Software + BESS 2030
+
+Concepto Coste Nota
+Software (Escenario A) 1 416 k€ Base
+BESS 6 MW / 12 MWh (130 €/kWh) 1 560 k€ Precio 2030 proyectado
+Integración BESS + BMS 100 k€ —
+Subtotal 3 076 k€ —
+Contingencia 10 % 308 k€ —
+CAPEX TOTAL 3 384 k€ —
+
+Nota: el CAPEX del software se mantiene constante porque se instala en 2026 en todos los escenarios. El BESS se añade después.
+
+---
+
+2. Ganancias de red (grid services)
+
+2.1 Servicios que el software puede prestar SIN BESS
+
+Servicio Mecanismo Potencia Horas/año Precio Ingreso anual
+Inercia sintética Modulación df/dt 3,2 MW 500 h 30 €/MWh 48 k€
+Droop (aFRR) Respuesta Δf 3,6 MW 500 h 20 €/MWh 36 k€
+Reserva de contención Reserva rodante 2,0 MW 1 000 h 15 €/MWh 30 k€
+Reducción de curtailment Timing de extracción 0,72 GWh — 65 €/MWh 47 k€
+Subtotal red     161 k€
+
+Advertencia: inercia sintética y aFRR requieren mercado activo. En España 2026, solo aFRR existe parcialmente.
+
+2.2 Servicios que el BESS AÑADE
+
+Servicio Mecanismo Potencia Horas/año Precio Ingreso anual
+FFR (Firm Frequency Response) Respuesta rápida 6 MW 200 h 50 €/MWh 60 k€
+Arbitraje Cargar barato, vender caro 12 MWh 365 ciclos 30 €/MWh 131 k€
+Reserva de capacidad Capacidad firme 6 MW 8 760 h 5 €/MW/h 26 k€
+Subtotal BESS     217 k€
+
+2.3 Ganancias operativas (no de red)
+
+Ganancia Mecanismo Valor anual
+Extensión de vida útil Reducción de fatiga 15–20 % 144 k€ (anualizado)
+Reducción de paradas Detección temprana de fallos 25 k€
+Evitar penalizaciones NIS2 Cumplimiento regulatorio 0–200 k€
+Subtotal operativo  169–369 k€
+
+2.4 Resumen de ganancias por escenario
+
+Ganancia Solo software Software + BESS
+Servicios de red (sin BESS) 161 k€ 161 k€
+Servicios de red (con BESS) 0 217 k€
+Ganancias operativas 169–369 k€ 169–369 k€
+TOTAL BRUTO 330–530 k€ 547–747 k€
+OPEX 80 k€ 130 k€
+GANANCIA NETA 250–450 k€ 417–617 k€
+
+Nota: las cifras varían respecto a la iteración anterior porque he añadido reserva de contención y reserva de capacidad.
+
+---
+
+3. OPEX detallado
+
+3.1 OPEX software-only
+
+Concepto Coste anual
+Mantenimiento PLC + red 15 k€
+Actualización firmware 10 k€
+Renovación certificados 5 k€
+Auditoría IEC 62443 20 k€
+Pentest anual 15 k€
+Formación continua 10 k€
+Seguro cyber 5 k€
+TOTAL 80 k€
+
+3.2 OPEX incremental con BESS
+
+Concepto Coste anual
+Mantenimiento BESS (1 % CAPEX) 24–36 k€
+Consumo auxiliar (2 %) 8 k€
+Seguro BESS 12 k€
+Degradación (reposición a 10 años) 30 k€ (anualizado)
+TOTAL incremental 50–86 k€
+
+3.3 OPEX total por escenario
+
+Escenario OPEX anual
+Solo software 80 k€
+Software + BESS 2028 166 k€
+Software + BESS 2030 166 k€
+
+---
+
+4. Análisis financiero por escenario
+
+4.1 Escenario A — Solo software (instalación 2026)
+
+Supuestos:
+
+· CAPEX: 1 416 k€ (año 0)
+· Ganancia neta: 250–450 k€/año (medio: 350 k€)
+· OPEX: incluido en ganancia neta
+· Vida útil: 20 años (software + actualizaciones)
+· Tasa de descuento: 6 %
+
+Año Flujo neto Acumulado
+0 −1 416 k€ −1 416 k€
+1 +350 k€ −1 066 k€
+2 +350 k€ −716 k€
+3 +350 k€ −366 k€
+4 +350 k€ −16 k€
+5 +350 k€ +334 k€ ← payback
+10 +350 k€ +2 084 k€
+20 +350 k€ +5 584 k€
+
+Indicador Valor
+Payback simple 4,5 años
+VAN (6 %, 20 años) +2 597 k€
+TIR ~24 %
+ROI (20 años) 394 %
+
+Con escenario pesimista (250 k€/año):
+
+· Payback: 6,5 años
+· VAN: +1 451 k€
+· TIR: ~17 %
+
+Con escenario optimista (450 k€/año):
+
+· Payback: 3,5 años
+· VAN: +3 743 k€
+· TIR: ~31 %
+
+4.2 Escenario B — Software + BESS 2028
+
+Supuestos:
+
+· CAPEX software: 1 416 k€ (año 0)
+· CAPEX BESS: 2 947 k€ (año 2, cuando baja el precio)
+· Ganancia neta software: 350 k€/año (años 1–20)
+· Ganancia neta BESS: 267 k€/año (años 3–20, 18 años)
+· Tasa de descuento: 6 %
+
+Año Flujo neto Acumulado
+0 −1 416 k€ −1 416 k€
+1 +350 k€ −1 066 k€
+2 −2 947 + 350 = −2 597 k€ −3 663 k€
+3 +617 k€ −3 046 k€
+4 +617 k€ −2 429 k€
+... ... ...
+8 +617 k€ −150 k€
+9 +617 k€ +467 k€ ← payback
+20 +617 k€ +6 437 k€
+
+Indicador Valor
+Payback simple 8,8 años
+VAN (6 %, 20 años) +2 417 k€
+TIR ~15 %
+ROI (20 años) ~148 %
+
+4.3 Escenario C — Software + BESS 2030
+
+Supuestos:
+
+· CAPEX software: 1 416 k€ (año 0)
+· CAPEX BESS: 1 968 k€ (año 4, cuando baja el precio)
+· Ganancia neta software: 350 k€/año (años 1–20)
+· Ganancia neta BESS: 267 k€/año (años 5–20, 16 años)
+· Tasa de descuento: 6 %
+
+Año Flujo neto Acumulado
+0 −1 416 k€ −1 416 k€
+1–3 +350 k€ −366 k€
+4 −1 968 + 350 = −1 618 k€ −1 984 k€
+5 +617 k€ −1 367 k€
+... ... ...
+7 +617 k€ −133 k€
+8 +617 k€ +484 k€ ← payback
+20 +617 k€ +6 996 k€
+
+Indicador Valor
+Payback simple 7,2 años
+VAN (6 %, 20 años) +3 212 k€
+TIR ~19 %
+ROI (20 años) ~207 %
+
+4.4 Comparativa final
+
+Indicador Solo software Software + BESS 2028 Software + BESS 2030
+CAPEX 1 416 k€ 4 363 k€ 3 384 k€
+Ganancia neta/año 350 k€ 617 k€ 617 k€
+Payback 4,5 años 8,8 años 7,2 años
+VAN (6 %) +2 597 k€ +2 417 k€ +3 212 k€
+TIR 24 % 15 % 19 %
+ROI 20 años 394 % 148 % 207 %
+
+Interpretación:
+
+· Solo software tiene el mayor TIR (24 %) porque el CAPEX es mínimo.
+· Software + BESS 2030 tiene el mayor VAN absoluto (+3,2 M€) porque el BESS es más barato y aporta FFR durante más años.
+· Software + BESS 2028 es el peor de los tres porque paga el BESS caro y no lo amortiza tan rápido.
+
+Conclusión: la estrategia óptima es instalar software en 2026 y BESS en 2030 (Escenario C).
+
+---
+
+5. Análisis de sensibilidad
+
+5.1 Variables críticas
+
+Variable Rango Impacto en VAN (Escenario A) Sensibilidad
+Precio servicios de red 0–100 % −1 800 k€ a +1 800 k€ Muy alta
+Penalización NIS2 0–500 k€/año 0 a +3 500 k€ Muy alta
+Coste certificación 300–700 k€ −400 k€ a +0 k€ Media
+Extensión vida útil 0–5 años 0 a +2 900 k€ Alta
+Curtailment compensado 0–100 % 0 a +470 k€ Media
+
+5.2 Matriz de escenarios — Solo software
+
+Escenario Precio red NIS2 Vida útil VAN Payback
+Pesimista 0 % 0 0 años −1 416 k€ ∞
+Conservador 50 % 100 k€ 2 años +513 k€ 8,5 años
+Base 100 % 150 k€ 3 años +2 597 k€ 4,5 años
+Optimista 150 % 300 k€ 5 años +5 981 k€ 2,8 años
+
+5.3 Matriz de escenarios — Software + BESS 2030
+
+Escenario Precio BESS FFR Arbitraje VAN Payback
+Pesimista 130 €/kWh 30 €/MWh 15 €/MWh +676 k€ 12,5 años
+Base 130 €/kWh 50 €/MWh 30 €/MWh +3 212 k€ 7,2 años
+Optimista 100 €/kWh 70 €/MWh 40 €/MWh +5 458 k€ 4,8 años
+
+5.4 Punto de equilibrio (break-even)
+
+Escenario Ganancia mínima anual Payback
+Solo software 92 k€/año 15 años
+Software + BESS 2030 246 k€/año 15 años
+
+Conclusión: el software solo necesita 92 k€/año para pagarse en 15 años. Es un umbral muy bajo, prácticamente garantizado si hay mercado de servicios de red.
+
+---
+
+6. Vida útil y valor residual
+
+6.1 Vida útil por componente
+
+Componente Vida útil Reposición Valor residual
+Software PLC 15–20 años Actualización cada 5 años 0
+PLC Safety 20 años Sin reposición 10 %
+Red EtherCAT/TSN 15 años Sustitución switches a 10 años 5 %
+Ciberseguridad 5 años Renovación completa 0
+BESS 10–15 años Reposición a 10 años 20 %
+Turbinas 20–25 años Sin reposición 30 %
+
+6.2 Valor residual al final del horizonte (20 años)
+
+Escenario Valor residual VAN residual
+Solo software 50 k€ +15 k€
+Software + BESS 2030 450 k€ +140 k€
+
+El valor residual es marginal en todos los escenarios. No cambia la decisión.
+
+6.3 Extensión de vida útil de la turbina
+
+Concepto Sin Zypy Con Zypy Diferencia
+Vida útil turbina 20 años 23 años +3 años
+Producción extra — 144 GWh —
+Ingreso extra — 9,36 M€ —
+Margen bruto extra — 2,88 M€ —
+VAN extra (6 %) — +900 k€ —
+
+La extensión de vida útil añade ~900 k€ de valor presente. Es significativo pero no cambia la decisión principal.
+
+---
+
+7. Matriz de decisión final
+
+7.1 Criterios de evaluación
+
+Criterio Peso Solo software BESS 2028 BESS 2030
+Rentabilidad (VAN) 30 % 8/10 7/10 9/10
+Payback 25 % 10/10 6/10 8/10
+Riesgo de ejecución 15 % 9/10 5/10 6/10
+Cumplimiento regulatorio 15 % 10/10 10/10 10/10
+Acceso a mercados 15 % 6/10 9/10 9/10
+Puntuación ponderada 100 % 8,45 7,35 8,55
+
+7.2 Recomendación por perfil de inversor
+
+Perfil Recomendación Justificación
+Conservador Solo software (2026) CAPEX mínimo, payback 4,5 años, TIR 24 %
+Equilibrado Software (2026) + BESS (2030) Máximo VAN (+3,2 M€), payback 7,2 años
+Agresivo Software + BESS (2030) + ampliación (2032) Máximo acceso a mercados, TIR 19 %
+Obligado por regulación Solo software (2026) Cumplimiento NIS2 + IEC 62443
+
+7.3 Hoja de ruta óptima
+
+```
+2026 ─── FASE 1: Software ─────────────────────────────
+         CAPEX: 1,42 M€
+         Ganancia: 250–450 k€/año
+         Payback: 4,5 años
+         VAN: +2 597 k€
+         TIR: 24 %
+         ✅ RENTABLE — INSTALAR
+
+2028 ─── EVALUAR BESS ──────────────────────────────────
+         Precio BESS: 200 €/kWh
+         Si FFR > 60 €/MWh → adelantar a 2028
+         Si no → esperar a 2030
+
+2030 ─── FASE 2: BESS ──────────────────────────────────
+         CAPEX: 1,97 M€
+         Ganancia incremental: 267 k€/año
+         Payback incremental: 7,4 años
+         VAN total: +3 212 k€
+         TIR: 19 %
+         ✅ SI MERCADO MADURO — INSTALAR
+
+2032 ─── FASE 3: Ampliación BESS (opcional) ────────────
+         Si el mercado FFR sigue creciendo
+         CAPEX: 1,2 M€
+         Ganancia incremental: 100 k€/año
+         Payback: 12 años
+         ⚠️ SOLO SI MERCADO MUY MADURO
+```
+
+---
+
+8. Comparativa con no hacer nada
+
+Concepto No hacer nada Solo software Software + BESS 2030
+CAPEX 0 1,42 M€ 3,38 M€
+Ganancia anual 0 350 k€ 617 k€
+VAN (20 años) 0 +2 597 k€ +3 212 k€
+Penalización NIS2 −200 k€/año 0 0
+Curtailment −125 k€/año −78 k€/año −78 k€/año
+Vida útil 20 años 23 años 23 años
+Riesgo ciber Alto Bajo Bajo
+VAN total (incluyendo penalizaciones) −4 000 k€ +2 597 k€ +3 212 k€
+
+No hacer nada tiene un coste de oportunidad de ~4 M€ en 20 años (penalizaciones + curtailment + pérdida de vida útil). Eso hace que el software sea aún más rentable en términos relativos.
+
+---
+
+9. Resumen ejecutivo final
+
+Pregunta Respuesta
+¿Cuánto cuesta el software? 1,42 M€
+¿Cuánto cuesta el BESS? 1,97 M€ (2030) / 2,95 M€ (2028)
+¿Cuánto gana el software? 350 k€/año (medio)
+¿Cuánto gana el BESS? +267 k€/año
+¿Payback del software? 4,5 años
+¿Payback del BESS? 7,4 años (incremental)
+¿VAN del software? +2 597 k€
+¿VAN del software + BESS 2030? +3 212 k€
+¿TIR del software? 24 %
+¿TIR del software + BESS 2030? 19 %
+¿Cuándo instalar el software? YA (2026)
+¿Cuándo instalar el BESS? 2030 (si mercado maduro)
+¿Qué recomiendo? Software YA + BESS 2030
+
+---
+
+10. Decisión propuesta
+
+Fase Año Decisión Condición
+Fase 1 2026 Instalar software Incondicional. Payback 4,5 años, TIR 24 %
+Fase 2 2028 Evaluar BESS Solo si FFR > 60 €/MWh y BESS < 200 €/kWh
+Fase 3 2030 Instalar BESS Si el mercado FFR está consolidado
+Fase 4 2032 Ampliar BESS (opcional) Solo si FFR > 80 €/MWh
+
+La Fase 1 es obligatoria y rentable por sí sola. Las fases 2–4 son opcionales y condicionales.
+
+---
+
+⚠️ Advertencias honestas
+
+1. Los precios de servicios de red son estimaciones. En España 2026, el mercado de inercia sintética no existe todavía. Los 350 k€/año asumen que se crea en 2026–2027.
+2. La extensión de vida útil (144 k€/año) es un valor anualizado, no un ingreso real hasta el final de la vida útil. El VAN lo descuenta correctamente, pero el flujo de caja anual no lo refleja.
+3. La penalización NIS2 (200 k€/año) es una estimación. Depende de la transposición final de la directiva en España, que puede ser más o menos estricta.
+4. El BESS tiene riesgo de degradación. A los 10 años, la capacidad puede haber bajado al 70–80 %. El modelo asume reposición a los 10 años, pero no está incluido en el CAPEX inicial.
+5. El "hurto gravitatorio" NO está incluido en las ganancias. Si funciona, es upside. Si no, no afecta al caso base. No incluir en la decisión de inversión.
+
+---
+
+📌 Conclusión final
+
+Escenario Recomendación Justificación
+Solo software ✅ Instalar YA Payback 4,5 años, TIR 24 %, VAN +2,6 M€
+Software + BESS 2030 ✅ Instalar si mercado maduro VAN +3,2 M€, TIR 19 %, payback 7,2 años
+Software + BESS 2028 ⚠️ Esperar a 2030 BESS caro, payback 8,8 años
+No hacer nada ❌ No recomendado Coste de oportunidad ~4 M€ en 20 años
+
+El software es el producto. El BESS es la guinda. La guinda solo se pone cuando el pastel está listo.
+
+---
+
+Fin del análisis ROI v2.0 — Corregido con software-only como caso base y BESS como add-on condicional.

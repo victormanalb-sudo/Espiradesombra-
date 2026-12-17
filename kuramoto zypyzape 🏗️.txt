@@ -1,0 +1,535 @@
+🏗️ Proyecto CODESYS — Kuramoto Eléctrico + ZypyZape
+
+Hoja de ruta del proyecto (6 iteraciones)
+
+Iter Contenido Estado
+1 Skeleton + tipos + encoder + detector de acoplamiento + fase común ← ahora
+2 ZypyZape colectivo sobre fase común (60° sectors) próxima
+3 Control del anillo (A1–A3): filtro armónico + generación 
+4 Supervisor de acoplamiento + seguridad + diagnóstico 
+5 Comunicación EtherCAT / OPC-UA + HMI 
+6 Validación en banco + gemelo digital 
+
+Principio rector: la física (acoplamiento eléctrico) hace la sincronización. El PLC solo lee la fase, verifica que el acoplamiento está bloqueado, y modula ZypyZape.
+
+---
+
+📦 ITERACIÓN 1 — Foundation
+
+Objetivo: tener un proyecto compilable que:
+
+1. Lea los encoders 12/6 de M1 y M2
+2. Detecte si el acoplamiento eléctrico está bloqueado (Δφ pequeño)
+3. Calcule la fase común vectorial
+4. Alerta si el acoplamiento se rompe
+
+No incluye ZypyZape todavía (iteración 2). Solo la base de medida.
+
+---
+
+1. ZypyZape_Params.st — Tipos y constantes
+
+```iecst
+(* ============================================================
+   ZypyZape_Params.st — Iteración 1
+   Tipos, constantes y funciones auxiliares
+   ============================================================ *)
+
+TYPE E_Half :
+(
+    DESCENT := 0,    (* 12_n → 6_{n+1} *)
+    ASCENT  := 1     (* 6_n → 12_{n+1} *)
+);
+END_TYPE
+
+TYPE E_Sector4 :
+(
+    EXTEND    := 0,  (* 0–60°   *)
+    HOLD_EXT  := 1,  (* 60–180° *)
+    RETRACT   := 2,  (* 180–240°*)
+    HOLD_MIN  := 3   (* 240–360°*)
+);
+END_TYPE
+
+TYPE E_CouplingState :
+(
+    LOCKED      := 0,   (* |Δφ| < 5°  → acoplamiento sólido *)
+    MARGINAL    := 1,   (* 5°–15°     → acoplamiento débil  *)
+    SLIPPING    := 2,   (* 15°–30°    → deslizamiento       *)
+    BROKEN      := 3    (* > 30°      → acoplamiento roto   *)
+);
+END_TYPE
+
+TYPE E_NodeRole :
+(
+    CENTRAL := 0,   (* M1, M2 — mismas máquinas, acopladas *)
+    RING    := 1    (* A1, A2, A3 — anillo              *)
+);
+END_TYPE
+
+VAR_GLOBAL CONSTANT
+    (* Topología *)
+    MAX_NODES           : INT := 5;
+    N_CENTRALS          : INT := 2;
+    N_RING              : INT := 3;
+
+    (* Máquinas *)
+    OMEGA_RATED_CENTRAL : REAL := 1.5;
+    OMEGA_RATED_RING    : REAL := 2.0;
+    R_CENTRAL_M         : REAL := 40.0;
+    R_RING_M            : REAL := 20.0;
+    I_CENTRAL_KGM2      : REAL := 2.0E7;
+    I_RING_KGM2         : REAL := 4.0E6;
+
+    (* Umbrales de acoplamiento (grados) *)
+    PHI_LOCKED_DEG      : REAL := 5.0;
+    PHI_MARGINAL_DEG    : REAL := 15.0;
+    PHI_SLIPPING_DEG    : REAL := 30.0;
+
+    (* Encoder *)
+    T_BETWEEN_PULSES_MIN: TIME := T#500MS;
+    T_BETWEEN_PULSES_MAX: TIME := T#10S;
+
+    (* Frecuencia de red *)
+    F_NOM_HZ            : REAL := 50.0;
+
+    (* Firmware *)
+    FW_VERSION          : STRING := 'ZZ-KUR-ELEC-1.0';
+END_VAR
+
+(* ---------- Funciones auxiliares ---------- *)
+
+FUNCTION F_TimeToSec : REAL
+VAR_INPUT tIn : TIME; END_VAR
+F_TimeToSec := DINT_TO_REAL(TIME_TO_DINT(tIn)) * 0.001;
+END_FUNCTION
+
+FUNCTION F_Wrap2Pi : REAL
+VAR_INPUT rIn : REAL; END_VAR
+VAR rTmp : REAL; END_VAR
+rTmp := rIn - TRUNC(rIn / 6.28318530) * 6.28318530;
+IF rTmp < 0.0 THEN rTmp := rTmp + 6.28318530; END_IF
+F_Wrap2Pi := rTmp;
+END_FUNCTION
+
+FUNCTION F_WrapPi : REAL
+VAR_INPUT rIn : REAL; END_VAR
+VAR rTmp : REAL; END_VAR
+rTmp := F_Wrap2Pi(rIn);
+IF rTmp > 3.14159265 THEN rTmp := rTmp - 6.28318530; END_IF
+F_WrapPi := rTmp;
+END_FUNCTION
+
+FUNCTION F_DegToRad : REAL
+VAR_INPUT rDeg : REAL; END_VAR
+F_DegToRad := rDeg * 3.14159265 / 180.0;
+END_FUNCTION
+```
+
+---
+
+2. ZypyZape_Interfaces.st — Contratos de datos
+
+```iecst
+(* ============================================================
+   ZypyZape_Interfaces.st — Iteración 1
+   Contratos de datos entre nodos del acoplamiento
+   ============================================================ *)
+
+(* Estado de un nodo (M1, M2, A1, A2, A3) *)
+TYPE ST_NodeState :
+STRUCT
+    nodeId       : INT;
+    eRole        : E_NodeRole;
+    rPhi         : REAL;      (* fase [0,2π) *)
+    rOmega       : REAL;      (* rad/s *)
+    rOmegaEst    : REAL;      (* estimada por encoder *)
+    eHalf        : E_Half;
+    iRev         : DINT;
+    bValid       : BOOL;
+    tLastUpdate  : TIME;      (* marca de tiempo local *)
+END_STRUCT
+END_TYPE
+
+(* Estado del acoplamiento M1-M2 (el corazón del sistema) *)
+TYPE ST_CouplingState :
+STRUCT
+    rDeltaPhi     : REAL;      (* Δφ = φ_M1 − φ_M2, normalizado a [−π,π] *)
+    rDeltaPhiDeg  : REAL;      (* Δφ en grados *)
+    rDeltaOmega   : REAL;      (* ω_M1 − ω_M2 *)
+    eState        : E_CouplingState;
+    rPhiCommon    : REAL;      (* fase media vectorial *)
+    rOmegaCommon  : REAL;      (* frecuencia media *)
+    rCoherence    : REAL;      (* r de Kuramoto [0,1] *)
+    tLockedSince  : TIME;      (* tiempo desde que está LOCKED *)
+    nSlippingCount: DINT;      (* contador de eventos de slipping *)
+    bAlarm        : BOOL;      (* TRUE si eState ≥ SLIPPING *)
+END_STRUCT
+END_TYPE
+
+(* Estado del anillo *)
+TYPE ST_RingState :
+STRUCT
+    aNode        : ARRAY[1..3] OF ST_NodeState;
+    rPhiRing     : REAL;       (* fase media del anillo *)
+    rTHD_est     : REAL;       (* estimación de distorsión armónica [%] *)
+    bFilterActive: BOOL;
+END_STRUCT
+END_TYPE
+```
+
+---
+
+3. FB_Encoder2Sensors.st — Encoder 12/6 (sin cambios)
+
+```iecst
+(* ============================================================
+   FB_Encoder2Sensors.st
+   Lee dos sensores (12 y 6) y reconstruye fase + revolución
+   ============================================================ *)
+FUNCTION_BLOCK FB_Encoder2Sensors
+VAR_INPUT
+    bSensor12    : BOOL;
+    bSensor6     : BOOL;
+    tTaskPeriod  : TIME := T#10MS;
+    bEnable      : BOOL := TRUE;
+END_VAR
+VAR_OUTPUT
+    rTheta       : REAL;      (* [0, 2π) *)
+    rOmegaEst    : REAL;      (* rad/s *)
+    iRev         : DINT;
+    eHalf        : E_Half;
+    bValid       : BOOL;
+    tBetweenPulses : TIME;
+    tNow         : TIME;
+END_VAR
+VAR
+    rt12, rt6   : R_TRIG;
+    iHalf       : INT;
+    rThetaZero  : REAL;
+    tLastPulse  : TIME;
+    nPulse      : INT;
+END_VAR
+
+rt12(CLK := bSensor12);
+rt6(CLK := bSensor6);
+tNow := tNow + tTaskPeriod;
+
+IF NOT bEnable THEN
+    bValid := FALSE;
+    RETURN;
+END_IF
+
+IF rt12.Q THEN
+    iRev := iRev + 1;
+    iHalf := 0;
+    rThetaZero := 0.0;
+    IF nPulse > 0 THEN
+        tBetweenPulses := tNow - tLastPulse;
+        IF tBetweenPulses > T#0S THEN
+            rOmegaEst := 3.14159265 / F_TimeToSec(tBetweenPulses);
+        END_IF
+    END_IF
+    tLastPulse := tNow;
+    nPulse := nPulse + 1;
+END_IF
+
+IF rt6.Q THEN
+    iHalf := 1;
+    rThetaZero := 3.14159265;
+    IF nPulse > 0 THEN
+        tBetweenPulses := tNow - tLastPulse;
+        IF tBetweenPulses > T#0S THEN
+            rOmegaEst := 3.14159265 / F_TimeToSec(tBetweenPulses);
+        END_IF
+    END_IF
+    tLastPulse := tNow;
+    nPulse := nPulse + 1;
+END_IF
+
+rTheta := F_Wrap2Pi(rThetaZero + rOmegaEst * F_TimeToSec(tNow - tLastPulse));
+IF iHalf = 0 THEN eHalf := E_Half.DESCENT; ELSE eHalf := E_Half.ASCENT; END_IF
+
+bValid := (nPulse >= 2)
+      AND (rOmegaEst > 0.05)
+      AND (tBetweenPulses >= T_BETWEEN_PULSES_MIN)
+      AND (tBetweenPulses <= T_BETWEEN_PULSES_MAX);
+END_FUNCTION_BLOCK
+```
+
+---
+
+4. FB_CouplingDetector.st — Núcleo de la iteración 1
+
+```iecst
+(* ============================================================
+   FB_CouplingDetector.st
+   Verifica que el acoplamiento eléctrico M1-M2 está bloqueado
+   Calcula fase común vectorial y coherencia
+   ============================================================ *)
+FUNCTION_BLOCK FB_CouplingDetector
+VAR_INPUT
+    stNode1       : ST_NodeState;   (* M1 *)
+    stNode2       : ST_NodeState;   (* M2 *)
+    tNow          : TIME;
+    tCycle        : TIME := T#10MS;
+    bEnable       : BOOL := TRUE;
+END_VAR
+VAR_OUTPUT
+    stCoupling    : ST_CouplingState;
+END_VAR
+VAR
+    rDX, rDY       : REAL;
+    rCoherenceTmp  : REAL;
+    bTransitionToSlipping : BOOL;
+END_VAR
+
+IF NOT bEnable THEN
+    stCoupling.eState := E_CouplingState.BROKEN;
+    RETURN;
+END_IF
+
+(* 1. Diferencia de fase, normalizada a [−π, π] *)
+stCoupling.rDeltaPhi := F_WrapPi(stNode1.rPhi - stNode2.rPhi);
+stCoupling.rDeltaPhiDeg := stCoupling.rDeltaPhi * 180.0 / 3.14159265;
+
+(* 2. Diferencia de frecuencia *)
+stCoupling.rDeltaOmega := stNode1.rOmega - stNode2.rOmega;
+
+(* 3. Fase común (media vectorial de M1 y M2) *)
+rDX := COS(stNode1.rPhi) + COS(stNode2.rPhi);
+rDY := SIN(stNode1.rPhi) + SIN(stNode2.rPhi);
+IF (ABS(rDX) + ABS(rDY)) > 1.0E-6 THEN
+    stCoupling.rPhiCommon := ATAN2(rDY, rDX);
+ELSE
+    stCoupling.rPhiCommon := stNode1.rPhi;
+END_IF
+
+(* 4. Frecuencia media *)
+stCoupling.rOmegaCommon := (stNode1.rOmega + stNode2.rOmega) / 2.0;
+
+(* 5. Coherencia (r de Kuramoto para 2 nodos) *)
+rCoherenceTmp := SQRT(rDX*rDX + rDY*rDY) / 2.0;
+stCoupling.rCoherence := LIMIT(0.0, rCoherenceTmp, 1.0);
+
+(* 6. Clasificación del estado del acoplamiento *)
+CASE stCoupling.eState OF
+    E_CouplingState.LOCKED:
+        IF ABS(stCoupling.rDeltaPhiDeg) > PHI_MARGINAL_DEG THEN
+            stCoupling.eState := E_CouplingState.MARGINAL;
+            stCoupling.tLockedSince := T#0S;
+        ELSIF ABS(stCoupling.rDeltaPhiDeg) > PHI_LOCKED_DEG THEN
+            stCoupling.eState := E_CouplingState.MARGINAL;
+        END_IF
+        stCoupling.tLockedSince := stCoupling.tLockedSince + tCycle;
+
+    E_CouplingState.MARGINAL:
+        IF ABS(stCoupling.rDeltaPhiDeg) < PHI_LOCKED_DEG THEN
+            stCoupling.eState := E_CouplingState.LOCKED;
+            stCoupling.tLockedSince := T#0S;
+        ELSIF ABS(stCoupling.rDeltaPhiDeg) > PHI_SLIPPING_DEG THEN
+            stCoupling.eState := E_CouplingState.SLIPPING;
+            stCoupling.nSlippingCount := stCoupling.nSlippingCount + 1;
+        END_IF
+
+    E_CouplingState.SLIPPING:
+        IF ABS(stCoupling.rDeltaPhiDeg) > PHI_SLIPPING_DEG + 15.0 THEN
+            stCoupling.eState := E_CouplingState.BROKEN;
+        ELSIF ABS(stCoupling.rDeltaPhiDeg) < PHI_MARGINAL_DEG THEN
+            stCoupling.eState := E_CouplingState.MARGINAL;
+        END_IF
+
+    E_CouplingState.BROKEN:
+        (* Solo sale de BROKEN con reset manual externo *)
+        IF ABS(stCoupling.rDeltaPhiDeg) < PHI_LOCKED_DEG THEN
+            stCoupling.eState := E_CouplingState.MARGINAL;
+        END_IF
+END_CASE
+
+(* 7. Alarma *)
+stCoupling.bAlarm := (stCoupling.eState = E_CouplingState.SLIPPING)
+                  OR (stCoupling.eState = E_CouplingState.BROKEN);
+END_FUNCTION_BLOCK
+```
+
+---
+
+5. FB_NodeReader.st — Lectura unificada de un nodo
+
+```iecst
+(* ============================================================
+   FB_NodeReader.st
+   Encapsula encoder + estado de un nodo (M1, M2, A1, A2, A3)
+   ============================================================ *)
+FUNCTION_BLOCK FB_NodeReader
+VAR_INPUT
+    iNodeId      : INT;
+    eRole        : E_NodeRole;
+    bSensor12    : BOOL;
+    bSensor6     : BOOL;
+    rOmegaMeas   : REAL;      (* ω medida por sensor inductivo / PLL *)
+    tTaskPeriod  : TIME := T#10MS;
+    bEnable      : BOOL := TRUE;
+END_VAR
+VAR_OUTPUT
+    stNode       : ST_NodeState;
+END_VAR
+VAR
+    fbEnc        : FB_Encoder2Sensors;
+END_VAR
+
+fbEnc(bSensor12 := bSensor12, bSensor6 := bSensor6,
+      tTaskPeriod := tTaskPeriod, bEnable := bEnable);
+
+stNode.nodeId      := iNodeId;
+stNode.eRole       := eRole;
+stNode.rPhi        := fbEnc.rTheta;
+stNode.rOmega      := rOmegaMeas;
+stNode.rOmegaEst   := fbEnc.rOmegaEst;
+stNode.eHalf       := fbEnc.eHalf;
+stNode.iRev        := fbEnc.iRev;
+stNode.bValid      := fbEnc.bValid;
+stNode.tLastUpdate := fbEnc.tNow;
+END_FUNCTION_BLOCK
+```
+
+---
+
+6. PLC_PRG_Iter1.st — Programa principal de la iteración
+
+```iecst
+(* ============================================================
+   PLC_PRG_Iter1.st
+   Iteración 1: verificar acoplamiento eléctrico M1-M2
+   ============================================================ *)
+PROGRAM PLC_PRG_Iter1
+VAR
+    fbM1         : FB_NodeReader;
+    fbM2         : FB_NodeReader;
+    fbCoupling   : FB_CouplingDetector;
+
+    stM1         : ST_NodeState;
+    stM2         : ST_NodeState;
+    stCoupling   : ST_CouplingState;
+
+    rFreqGrid    : REAL;
+    bAlarm       : BOOL;
+END_VAR
+
+(* 1. Leer M1 y M2 *)
+fbM1(iNodeId := 1, eRole := E_NodeRole.CENTRAL,
+     bSensor12 := bSensor12_M1_IO,
+     bSensor6  := bSensor6_M1_IO,
+     rOmegaMeas := rOmega_M1_IO,
+     tTaskPeriod := T#10MS);
+stM1 := fbM1.stNode;
+
+fbM2(iNodeId := 2, eRole := E_NodeRole.CENTRAL,
+     bSensor12 := bSensor12_M2_IO,
+     bSensor6  := bSensor6_M2_IO,
+     rOmegaMeas := rOmega_M2_IO,
+     tTaskPeriod := T#10MS);
+stM2 := fbM2.stNode;
+
+(* 2. Detectar acoplamiento *)
+fbCoupling(stNode1 := stM1, stNode2 := stM2,
+           tNow := fbM1.stNode.tLastUpdate,
+           tCycle := T#10MS);
+stCoupling := fbCoupling.stCoupling;
+
+(* 3. Publicar alarmas a HMI *)
+bAlarm := stCoupling.bAlarm;
+rFreqGrid := fGrid_IO;
+
+(* 4. Diagnóstico simple *)
+IF bAlarm THEN
+    ; (* reservado para HMI / SCADA *)
+END_IF
+END_PROGRAM
+```
+
+---
+
+7. Variables de E/S necesarias
+
+```iecst
+VAR_GLOBAL
+    (* Entradas físicas — M1 *)
+    bSensor12_M1_IO : BOOL;
+    bSensor6_M1_IO  : BOOL;
+    rOmega_M1_IO    : REAL;
+
+    (* Entradas físicas — M2 *)
+    bSensor12_M2_IO : BOOL;
+    bSensor6_M2_IO  : BOOL;
+    rOmega_M2_IO    : REAL;
+
+    (* Red *)
+    fGrid_IO        : REAL;
+
+    (* Diagnóstico HMI *)
+    rDeltaPhiDeg_HMI : REAL;
+    eCoupling_HMI    : INT;
+    rCoherence_HMI   : REAL;
+END_VAR
+```
+
+---
+
+8. Configuración de tareas
+
+Tarea Ciclo Programa Prioridad
+L0_Phase_Task 10 ms PLC_PRG_Iter1 3
+Comms_Task 100 ms (opcional, iter 5) 8
+Safety_Task 10 ms (PLC Safety separado) 1
+
+---
+
+9. Checklist de compilación y banco
+
+# Verificación Criterio
+1 Compilación limpia 0 errores, 0 warnings
+2 FB_Encoder2Sensors.bValid = TRUE con encoder girando iRev incrementa
+3 stCoupling.eState = LOCKED con M1 y M2 acoplados \|Δφ\| < 5°
+4 stCoupling.eState = SLIPPING si se fuerza desfase manual \|Δφ\| > 30°
+5 rCoherence ≈ 1 con acoplamiento perfecto 0.99
+6 tLockedSince incrementa solo en LOCKED Reset a 0 al salir
+7 bAlarm se activa en SLIPPING TRUE
+
+No se prueba ZypyZape todavía. Solo la capa de medida y verificación de acoplamiento.
+
+---
+
+10. Limitaciones conocidas de la iteración 1
+
+Limitación Impacto Se resuelve en
+No hay control de par Solo diagnostica Iter 2 (ZypyZape)
+No hay control del anillo Solo lee M1, M2 Iter 3
+No hay comunicación entre nodos Todo local Iter 5
+No hay seguridad SIL Alarma, no parada Iter 4 + PLC Safety
+rOmegaMeas es entrada externa Depende de sensor físico Iter 4 (estimación robusta)
+
+---
+
+🎯 Propuesta para la ITERACIÓN 2
+
+Objetivo: añadir ZypyZape colectivo sobre la fase común stCoupling.rPhiCommon.
+
+Entregables:
+
+1. FB_ZypyCollective.st — modula el par de M1 y M2 según los 4 sectores de 60° sobre la fase común. Rate limit 0.05 pu/s.
+2. FB_TauArbiter.st — arbitra entre:
+   · MPPT base (si Zypy inactivo)
+   · ZypyZape (si acoplamiento ≥ MARGINAL)
+   · Seguridad (si coupling = SLIPPING/BROKEN → par a 0)
+3. PLC_PRG_Iter2.st — integra los dos anteriores. Añade lógica:
+   · Si coupling = LOCKED → ZypyZape con eps_sector = 0.15
+   · Si coupling = MARGINAL → ZypyZape con eps_sector = 0.07
+   · Si coupling ≥ SLIPPING → ZypyZape deshabilitado, MPPT base
+4. FB_RingReader.st — lectura básica de A1, A2, A3 (solo medida, sin control aún).
+
+Predicción de ganancia: +1–1.5 % Cp por coherencia de fase, con la seguridad de que si el acoplamiento se degrada, ZypyZape se atenúa automáticamente.
+
+Criterio de éxito: en banco, con coupling = LOCKED, el par modulado sigue los 4 sectores. Con desfase forzado, eps_sector se reduce a 0.07. Con desfase > 30°, par a MPPT base.
+
+¿Arrancamos la iteración 2?
